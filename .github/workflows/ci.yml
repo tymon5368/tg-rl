@@ -33,6 +33,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gramjs" && cd "$RUNNER_TEMP/gramjs"
           npm init -y >/dev/null && npm i --no-audit --no-fund telegram@2.26.22 >/dev/null
           echo "TG_RL_GRAMJS=$RUNNER_TEMP/gramjs/node_modules/telegram" >> "$GITHUB_ENV"
+      - name: QR reference tools (test-only: qrencode, zbarimg)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qrencode zbar-tools
       - name: Generated .rul files are up to date (regen is idempotent)
         run: |
           ./scripts/regen.sh
