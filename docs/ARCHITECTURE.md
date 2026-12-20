@@ -31,6 +31,10 @@ The owner shares one `api_id`/`api_hash` across several apps, so:
 2. **One session file per app and per account** (`0600`, encrypted at rest). An `auth_key` is never shared between processes: a session file is opened with an exclusive lock, and a second process on the same file refuses to start. On `AUTH_KEY_DUPLICATED` the worker stops, reports a clear error to the user, and **never deletes the session file** (the user decides to re-login).
 3. **Credentials come from config or env** (`TG_API_ID`, `TG_API_HASH`), never hardcoded or committed, so a public RSale release can ship its own key pair without code changes.
 
+## Updates and DC switching (M3)
+
+The update engine keeps `pts/qts/date/seq` (+ per-channel pts) in the persisted state blob; an out-of-order `pts` or a `seq` gap triggers `getDifference` (slices until caught up), channel gaps trigger `getChannelDifference`, `DifferenceTooLong` resets the state and emits a RESYNC record. Pushed updates are only drained on the next network pump, so hosts call `ap_poll(timeout>0)`. Only the home DC receives updates: media downloads switch to the media DC (authorized with `auth.exportAuthorization`/`importAuthorization`) and every other call reconnects to home first; updates missed meanwhile are recovered through `getDifference`.
+
 ## Reconnect and keepalive (M2)
 
 `cl_ping` sends `ping` and only accepts the `pong` whose `msg_id` matches the request. `cl_reconnect(max_tries, base_ms)` closes the socket, sleeps `base*2^(i-1)` (cap 30 s, plus small jitter) between attempts and reconnects with the stored auth_key and a fresh `session_id`; it refuses to run after a fatal error (`AUTH_KEY_DUPLICATED`).
