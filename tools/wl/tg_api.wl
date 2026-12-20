@@ -53,9 +53,13 @@ const AP_EQB = 0xC928; const AP_EQH = 0xC930; const AP_EQT = 0xC938; const AP_EQ
 const AP_PRB = 0xC950; const AP_PRN = 0xC958;
 const AP_SV0 = 0xC960;     // saved sink: 5 words
 const AP_DIRTY = 0xC9B0; const AP_NEEDDIFF = 0xC990; const AP_SENTID = 0xC998; const AP_RANDID = 0xC9A0; const AP_INIT = 0xC9A8;
-const AP_CHQ = 0xCA00;     // channel catch-up queue: 32 ids
-const AP_MW = 0xCB00;      // message scratch: 40 words
-const AP_LOC1 = 0xCC40; const AP_LOC2 = 0xCD80; const AP_NAME = 0xCEC0;   // 320, 320, 320 bytes
+const AP_CHQ = 0xD600;     // channel catch-up queue [512 B]: count + CHQ_N ids (8 + 63 * 8). Own block: at 0xCA00 32 ids (264 B) overran AP_MW
+const CHQ_N = 63;
+const AP_CHOVF = 0xD110;   // 1 = the queue was full at some point: a sweep over every known channel runs once it is drained
+const AP_MW = 0xCB00;      // message scratch: 40 words [320 B]
+const AP_LOC1 = 0xCC40;    // [320 B]
+const AP_LOC2 = 0xCD80;    // [320 B]
+const AP_NAME = 0xCEC0;    // [320 B]
 const AP_EVN = 0xD000;     // events produced by the last processing pass
 const EQ_SZ = 2097152; const OB_SZ = 3145728; const PEERS_N = 8192;
 
@@ -589,7 +593,11 @@ func ch_bump(cid, pts) { let a = ch_find(cid); if (a == 0 || ld64le(a + 8) < pts
 func chq_add(cid) {
   let n = ld64le(AP_CHQ); let i = 0;
   while (i < n) { if (ld64le(AP_CHQ + 8 + i * 8) == cid) { return 0; } i += 1; }
-  if (n >= 32) { st64le(AP_NEEDDIFF, 1); return 0; }
+  if (n >= CHQ_N) {
+    // no room: remember the channel in the pts table (unknown ones get pts 1, like a first catch-up) so the overflow sweep in run_catchup reaches it
+    if (ch_find(cid) == 0) { ch_set(cid, 1); }
+    st64le(AP_CHOVF, 1); st64le(AP_NEEDDIFF, 1); return 0;
+  }
   st64le(AP_CHQ + 8 + n * 8, cid); st64le(AP_CHQ, n + 1);
   return 0;
 }
@@ -797,7 +805,8 @@ func proc_updates(r) {
 // ---- RPC helper ----
 // DC switching (media on another DC): API calls other than file download always run on the home DC
 const CL_RPCCODE = 0xC260; const CL_RPCARG = 0xC268;
-const AP_HOME = 0xD100; const AP_DCAUTH = 0xD108; const AP_RI = 0xD200; const AP_XB = 0xD400;
+const AP_HOME = 0xD100; const AP_DCAUTH = 0xD108; const AP_RI = 0xD200;
+const AP_XB = 0xD400;      // [512 B]
 func home_dc() {
   let h = cl_home(0 - 1, 0, 0, 0);
   if (h < 1) { h = ld64le(AP_HOME); if (h < 1) { h = cl_dc(0, 0, 0, 0); st64le(AP_HOME, h); } }
@@ -811,13 +820,25 @@ func rpc_raw(len) {
   if (d < 0) { return d; }
   return d;
 }
+// (re)connect to `dc`. Landing on the home DC after a stay elsewhere (media DC) opens a fresh session there: the server pushes nothing to it
+// until the client asks, so everything missed meanwhile is fetched by the next getDifference (AP_NEEDDIFF).
+func switch_dc(dc) {
+  cl_close(0, 0, 0, 0);
+  let rc = cl_connect(dc, 0, 0, 0); if (rc < 0) { return rc; }
+  if (dc == home_dc()) { st64le(AP_NEEDDIFF, 1); }
+  return 0;
+}
+// back on the home DC (the only one that receives updates); 0 = already there / not connected yet, 1 = switched, < 0 error
+func go_home() {
+  let h = home_dc(); let c = cl_dc(0, 0, 0, 0);
+  if (h < 1 || c < 1 || c == h) { return 0; }
+  let rc = switch_dc(h); if (rc < 0) { return rc; }
+  return 1;
+}
 func api_rpc(len) {
   if (len < 0) { return len; }
   let h = home_dc(); let c = cl_dc(0, 0, 0, 0);
-  if (h >= 1 && c != h) {
-    cl_close(0, 0, 0, 0);
-    let rc = cl_connect(h, 0, 0, 0); if (rc < 0) { return rc; }
-  }
+  if (h >= 1 && c != h) { let rc = switch_dc(h); if (rc < 0) { return rc; } }
   return rpc_raw(len);
 }
 // process the Updates returned by an RPC (send/edit/forward/...) into the event queue
@@ -856,6 +877,13 @@ func diff_step() {
   } else { ev_end(); return TG_ERR_PROTO; }
   ev_end();
   return more;
+}
+// 1 when `r` (a chdiff_step error) is a permanent rejection of this one channel (RPC error 4xx other than flood): CHANNEL_PRIVATE, CHANNEL_INVALID, CHAT_FORBIDDEN...
+func chan_perm_err(r) {
+  if (r != TG_ERR_RPC) { return 0; }
+  let c = ld64le(CL_RPCCODE);
+  if (c >= 400 && c < 500 && c != 420) { return 1; }
+  return 0;
 }
 // channel catch-up; 1 = more, 0 = done
 func chdiff_step(cid) {
@@ -903,9 +931,27 @@ func run_catchup() {
   let g2 = 0;
   while (ld64le(AP_CHQ) > 0 && g2 < 400) {
     let n = ld64le(AP_CHQ); let cid = ld64le(AP_CHQ + 8 + (n - 1) * 8);
-    let r = chdiff_step(cid); if (r < 0) { return r; }
+    let r = chdiff_step(cid);
+    if (r < 0) {
+      if (chan_perm_err(r) == 0) { return r; }      // transport / flood / server hiccup: keep the channel queued and retry on the next poll
+      r = 0;                                        // CHANNEL_PRIVATE & co: this channel can never be fetched, drop it so the rest of the queue (and the pump) keeps moving
+    }
     if (r == 0) { st64le(AP_CHQ, n - 1); }
     g2 += 1;
+  }
+  if (ld64le(AP_CHQ) == 0 && ld64le(AP_CHOVF) != 0) {
+    // the queue overflowed earlier, so some gap channels were never queued: ask every known channel once
+    st64le(AP_CHOVF, 0);
+    let k = ld64le(ST + 40); let i = 0;
+    while (i < k && i < ST_MAXCH) {
+      let cid = ld64le(ST + 48 + i * 16); let guard2 = 0; let rr = 1;
+      while (rr == 1 && guard2 < 50) {
+        rr = chdiff_step(cid);
+        if (rr < 0) { if (chan_perm_err(rr) == 0) { st64le(AP_CHOVF, 1); return rr; } rr = 0; }
+        guard2 += 1;
+      }
+      k = ld64le(ST + 40); i += 1;
+    }
   }
   return 0;
 }
@@ -933,6 +979,7 @@ export func ap_ws(z, z1, z2, z3) { return ap_ws_total(); }
 export func ap_init(ws_off, z, z1, z2) {
   let r = ensure_mem(ws_off + ap_ws_total()); if (r < 0) { return r; }
   zero(0xC900, 0x700);
+  zero(AP_CHQ, 512); st64le(AP_CHOVF, 0);
   st64le(AP_OBB, ws_off); st64le(AP_EQB, ws_off + OB_SZ); st64le(AP_PRB, ws_off + OB_SZ + EQ_SZ);
   zero(ld64le(AP_PRB), PEERS_N * 32);
   ob_begin();
@@ -963,6 +1010,8 @@ export func ap_state_clear(z, z1, z2, z3) { zero(ST, 4096); st64le(AP_DIRTY, 1);
 export func ap_poll(timeout_ms, z, z1, z2) {
   let n0 = ld64le(AP_EQN);
   drain_uq();
+  // after a media download the client may still sit on another DC, which never pushes our updates: return home first (this also schedules a getDifference)
+  if (timeout_ms > 0) { let rg = go_home(); if (rg < 0) { return rg; } }
   if (ld64le(AP_EQN) == n0 && ld64le(AP_NEEDDIFF) == 0 && ld64le(AP_CHQ) == 0 && timeout_ms > 0) {
     let k = cl_pump(timeout_ms, 0, 0, 0);
     if (k < 0) { return k; }
@@ -1195,11 +1244,8 @@ func ensure_dc(dc) {
   if (dc < 1 || dc > 5) { return TG_ERR_ARG; }
   if (cl_dc(0, 0, 0, 0) == dc) { return 0; }
   let home = home_dc(); let r = 0;
-  if (dc == home || ((ld64le(AP_DCAUTH) >> dc) & 1) != 0) {
-    cl_close(0, 0, 0, 0);
-    return cl_connect(dc, 0, 0, 0);
-  }
-  if (cl_dc(0, 0, 0, 0) != home) { cl_close(0, 0, 0, 0); r = cl_connect(home, 0, 0, 0); if (r < 0) { return r; } }
+  if (dc == home || ((ld64le(AP_DCAUTH) >> dc) & 1) != 0) { return switch_dc(dc); }
+  if (cl_dc(0, 0, 0, 0) != home) { r = switch_dc(home); if (r < 0) { return r; } }
   let b = rq_begin();
   w_u32(M_auth_exportAuthorization); w_u32(dc);
   r = rpc_raw(w_done(b)); if (r < 0) { return r; }
@@ -1208,8 +1254,7 @@ func ensure_dc(dc) {
   let sp = tS(tf(0, F_auth_exportedAuthorization_bytes));
   let n = sp_len(sp); if (n < 1 || n > 480) { return TG_ERR_PROTO; }
   cpy(AP_XB, sp_off(sp), n);
-  cl_close(0, 0, 0, 0);
-  r = cl_connect(dc, 0, 0, 0); if (r < 0) { zero(AP_XB, 512); return r; }
+  r = switch_dc(dc); if (r < 0) { zero(AP_XB, 512); return r; }
   b = rq_begin();
   w_u32(M_auth_importAuthorization); w_i64(xid); w_bytes(AP_XB, n);
   r = rpc_raw(w_done(b));

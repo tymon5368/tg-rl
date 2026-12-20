@@ -25,9 +25,9 @@ only read it). Add the range here before using a new address.
 | `0xC100..0xC1FF` | tg_client, tg_api | call-loop window (`W_CUR`, `W_END`, `W_ERR`) |
 | `0xC200..0xC30F` | tg_client, tg_api | client state (`CL_*`; `CL_LGW 0xC2D0`, `CL_HOVR 0xC2D8` host override len, `CL_HPORT 0xC2E0`, `CL_LTPEND 0xC2E8` pending updateLoginToken) |
 | `0xC400..0xC8FF` | tg_client | client config block `CFGB` (8 x 128 B, `0xC400..0xC7FF`) and the last rpc_error message `RPCMSG` (`0xC840..0xC8BF`) |
-| `0xC900..0xCFFF` | tg_api | M3 state (`AP_*`: output list, event queue, peer buffer, saved sink, dirty flags, catch-up channel queue `AP_CHQ`, message scratch `AP_MW`, locator and name scratch) |
+| `0xC900..0xCFFF` | tg_api | M3 state (`AP_*`: output list, event queue, peer buffer, saved sink, dirty flags, message scratch `AP_MW`, locator and name scratch) |
 | `0xD000..0xD0FF` | tg_api | events scratch `AP_EVN 0xD000`, size picks `AP_TMPS 0xD080` |
-| `0xD100..0xD7FF` | tg_api | DC switching: `AP_HOME`, `AP_DCAUTH`, `AP_RI`, `AP_XB` |
+| `0xD100..0xD7FF` | tg_api | DC switching: `AP_HOME`, `AP_DCAUTH`, `AP_RI`, `AP_XB` (`0xD400..0xD5FF`), queue-overflow flag `AP_CHOVF 0xD110`, catch-up channel queue `AP_CHQ 0xD600..0xD7FF` (count + 63 ids = 512 B) |
 | `0xD800..0xDAFF` | tg_client | host buffer `HOSTB 0xD800`, host override `HOVB 0xD840` (<= 64 B), key scratch `AKTMP 0xD900`, current-event copy `CL_CUR 0xDA40` |
 | `0xDB00..0xDB9F` | tg_session | session file state (`SS_*`) |
 | `0xDC00..0xDC3F` | tg_qr | QR encoder state |
@@ -55,7 +55,7 @@ only read it). Add the range here before using a new address.
 
 All exports take 4 i64 args (spans are `(off << 32) | len`). Dialog ids are Bot-API style: user = `id`, basic group = `-chat_id`, channel/supergroup = `-(1000000000000 + channel_id)`.
 
-Memory map additions (`tgm.mem`): `0xC900..0xCFFF` M3 state (`AP_*`), `0xD000..0xD07F` events scratch, `0xD080..0xD0FF` size picks, `0xD100..0xD7FF` DC switching (`AP_HOME`, `AP_DCAUTH`, `AP_RI`, `AP_XB`), update state blob at `0xE800` (`+0 version, +8 pts, +16 qts, +24 date, +32 seq, +40 nchan, +48.. (channel_id, pts)*<=200`).
+Memory map additions (`tgm.mem`): `0xC900..0xCFFF` M3 state (`AP_*`), `0xD000..0xD07F` events scratch, `0xD080..0xD0FF` size picks, `0xD100..0xD5FF` DC switching (`AP_HOME`, `AP_DCAUTH`, `AP_RI`, `AP_XB`) + `AP_CHOVF`, `0xD600..0xD7FF` catch-up channel queue `AP_CHQ` (count + 63 ids), update state blob at `0xE800` (`+0 version, +8 pts, +16 qts, +24 date, +32 seq, +40 nchan, +48.. (channel_id, pts)*<=200`).
 
 Record wire format (little-endian i64 words): `total_len | kind | word[0..n) | string bytes`; strings are `(offset,len)` word pairs relative to the record start, offset 0 = absent. List calls return `nrec | err | record*` at `ap_ob()`.
 
