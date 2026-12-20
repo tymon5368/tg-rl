@@ -5,7 +5,10 @@ region io "tgm.io" 1 u8 67108864 import;
 region aux "tgm.aux" 2 u8 4096 import;
 import tg_net::net_close(0);
 import tg_net::tp_connect(4);
+import tg_crypto::rand(4);
 import tg_net::unix_now(0);
+import tg_net::time_offset(0);
+import tg_net::time_offset_set(1);
 import tg_auth::auth_exchange(4);
 import tg_auth::auth_out(4);
 import tg_mtproto::mt_cfg(4);
@@ -185,12 +188,13 @@ export func cl_connect(dc, host_span, port, z) {
 // path_span: session file (one per app + account); key_span: 64 hex chars (env TG_SESSION_KEY) or empty (-> <path>.key). 0 = loaded, 1 = new.
 export func cl_session_open(path_span, key_span, z, z2) {
   let r = ss_open(path_span, key_span, ld64le(CL_SSW), 0);
-  if (r >= 0) { st64le(CL_SAVE, 1); }
+  if (r >= 0) { st64le(CL_SAVE, 1); time_offset_set(ld64le(SSP + 32)); }   // clock offset learned from the server survives restarts (msg_id window check)
   return r;
 }
 // persist keys + the current server salt of the connected DC (+ whatever the caller wrote into the home/state area)
 export func cl_save(z, z1, z2, z3) {
   if (ld64le(CL_SAVE) != 1) { return TG_ERR_STATE; }
+  st64le(SSP + 32, time_offset());
   let dc = ld64le(CL_DC);
   if (dc >= 1 && dc <= 5 && ld64le(KEYS + dc * KSZ) == 1) { mt_get_salt(KEYS + dc * KSZ + 8 + 264, 0, 0, 0); }
   return ss_save(0, 0, 0, 0);
@@ -198,6 +202,52 @@ export func cl_save(z, z1, z2, z3) {
 export func cl_session_close(z, z1, z2, z3) { st64le(CL_SAVE, 0); return ss_close(0, 0, 0, 0); }
 export func cl_home(dc, z, z2, z3) { if (dc >= 0) { st64le(SSP + 8, dc); } return ld64le(SSP + 8); }
 export func cl_state(z, z1, z2, z3) { return SSP + 2048; }   // opaque 4096-byte blob persisted with the session (M3: update state)
+// Keepalive: ping and wait for the matching pong. 0 = pong, TG_ERR_TIMEOUT / other negative = connection is bad (-> cl_reconnect).
+export func cl_ping(timeout_ms, z, z1, z2) {
+  if (ld64le(CL_FATAL) != 0) { return ERR_FATAL; }
+  let b = ld64le(CL_REQ);
+  st32le(b, 0x7abe77ec);
+  let r = rand(b + 4, 8, 0, 0); if (r < 0) { return r; }
+  let mid = mt_send(b, 12, 1, 0); if (mid < 0) { return mid; }
+  let tries = 0;
+  while (tries < 24) {
+    let k = mt_poll(timeout_ms, 0, 0, 0);
+    if (k < 0) { return k; }
+    if (k == 0) { return TG_ERR_TIMEOUT; }
+    mt_cur(CL_CUR, 0, 0, 0);
+    if (k == 3 && ld64le(CL_CUR + 32) == mid) { mt_flush_acks(0, 0, 0, 0); return 0; }
+    if (k == 2) { st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, ld64le(CL_CUR + 16)); st64le(CL_ULAST_LEN, ld64le(CL_CUR + 24)); if (is_login_upd(ld64le(CL_CUR + 16), ld64le(CL_CUR + 24)) == 1) { st64le(CL_LTPEND, 1); } }
+    tries += 1;
+  }
+  return TG_ERR_TIMEOUT;
+}
+// Reconnect to the current DC with the stored auth_key (a dropped TCP connection does not invalidate it), exponential backoff
+// base_ms, 2*base_ms, ... capped at 30 s with a little jitter. Returns the attempt index that worked (>= 0) or a negative error.
+// Never retries a fatal state (AUTH_KEY_DUPLICATED): the worker must stop and the session file is left alone.
+export func cl_reconnect(max_tries, base_ms, z, z1) {
+  let dc = ld64le(CL_DC);
+  if (dc < 1 || dc > 5) { dc = ld64le(SSP + 8); }
+  if (dc < 1 || dc > 5) { dc = 2; }
+  if (base_ms < 1) { base_ms = 1; }
+  let i = 0; let last = TG_ERR_NET;
+  while (i < max_tries) {
+    if (ld64le(CL_FATAL) != 0) { return ERR_FATAL; }
+    if (i > 0) {
+      let d = base_ms; let k = 1;
+      while (k < i && d < 30000) { d = d * 2; k += 1; }
+      if (d > 30000) { d = 30000; }
+      d = d + (unix_now() & 7) * d / 32;
+      cl_sleep(d, 0, 0, 0);
+    }
+    net_close();
+    let r = cl_connect(dc, 0, 0, 0);
+    if (r >= 0) { return i; }
+    last = r;
+    if (r == TG_ERR_ARG || r == TG_ERR_STATE) { return r; }
+    i += 1;
+  }
+  return last;
+}
 export func cl_sleep(ms, z, z2, z3) { while (ms > 0) { let c = ms; if (c > 250) { c = 250; } f_usleep(c * 1000); ms -= c; } return 0; }
 export func cl_close(z, z1, z2, z3) { net_close(); return 0; }
 

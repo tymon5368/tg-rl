@@ -9,7 +9,7 @@ Target: a personal-account channel for RustSale (QR login, realtime updates, off
 | Milestone | Content | State |
 |---|---|---|
 | **M1** | libcrypto primitives (SHA-1/256/512, AES-256-IGE, HMAC/PBKDF2-SHA512, BN, pq factorisation), TCP intermediate transport (libc FFI), **auth_key exchange against a real DC**, MTProto 2.0 encrypted session (msg_key v2, containers, acks, salt, new_session, bad_msg), tests + CI | code done, awaiting QA |
-| M2 | TL schema codegen (layer 198) + generic codec, `invokeWithLayer`/`initConnection`, QR login (`auth.exportLoginToken`) + phone/code/2FA (SRP), encrypted session persistence, FLOOD_WAIT/backoff/ping | planned |
+| **M2** | TL schema codegen (layer 198) + generic codec, `invokeWithLayer`/`initConnection`, QR login (`auth.exportLoginToken`) + phone/code/2FA (SRP), encrypted session persistence, FLOOD_WAIT/backoff/ping | code done, awaiting QA |
 | M3 | updates (realtime + `getDifference`/`getChannelDifference` catch-up, persisted pts/qts/seq/date), dialogs/history/send/edit/delete/forward/reactions, media (chunked up/download), groups, contacts, pin/mute/search, sessions | planned |
 | M4 | `rsale-tg-worker` wired into RustSale (engine contract, inbox, outbox, media spool, CLI/MCP, minimal QR screen) | planned |
 
@@ -21,6 +21,16 @@ Target: a personal-account channel for RustSale (QR login, realtime updates, off
 | `src/tg_net.rul` | `NET\|CLOCK\|FFI\|DIVERGE` | non-blocking IPv4 TCP over libc FFI (connect/poll/send/recv with deadlines), MTProto *intermediate* transport (`0xEEEEEEEE`, LE length), transport-error packets (e.g. `-404`), server-time offset and monotonic `msg_id` |
 | `src/tg_auth.rul` | `NET\|CLOCK\|FFI\|DIVERGE` | `req_pq_multi` → `resPQ` → RSA_PAD (2 pinned Telegram keys) → `req_DH_params` → `server_DH_inner_data` (SHA-1 check, **pinned DH safe prime**, `g_a`/`g_b` range checks) → `set_client_DH_params` → `dh_gen_ok` + `new_nonce_hash1` |
 | `src/tg_mtproto.rul` | `NET\|CLOCK\|FFI\|DIVERGE` | MTProto 2.0 encrypt/decrypt (SHA-256 `msg_key`, AES-IGE), `seq_no`, containers, `msgs_ack` batching, `new_session_created`, `bad_server_salt`, `bad_msg_notification` (time resync), `rpc_result`/`rpc_error`, `pong` |
+
+## M2 modules
+
+| Module | Content |
+|---|---|
+| `src/tg_tl.rul` (+`tools/tlgen.ts`, dev-only) | TL constructor ids and a generic serializer/decoder for the pinned layer-198 subset (generated from the schema; ids checked against gramjs) |
+| `src/tg_client.rul` | `invokeWithLayer(198, initConnection)` with configurable `device_model`/`app_version`/..., `cl_call` (FLOOD_WAIT sleep+resend up to a cap, `*_MIGRATE_n` DC switch, `AUTH_KEY_DUPLICATED` is fatal and never deletes the session, RPC errors via `cl_rpc_info`), `cl_ping`, `cl_reconnect` (exponential backoff + jitter, reuses the stored key) |
+| `src/tg_session.rul` | session file `TGRS` v1: AES-256-IGE + HMAC-SHA512, `0600`, `flock`, atomic save; stores auth_key, salt, home DC, user id, api_id, server clock offset, updates state blob |
+| `src/tg_qr.rul` | QR encoder (byte mode, ECC L, versions 1-10, mask selection) + PNG writer (`0600`) |
+| `src/tg_login.rul` | QR login (`auth.exportLoginToken`, `updateLoginToken` wake-up, token re-export, migrate/import), phone -> code -> 2FA (SRP, pinned prime, `g` in {3,4,5,7}) |
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/MODULE_ABI.md`](docs/MODULE_ABI.md).
 

@@ -42,5 +42,8 @@ jobs:
       - name: Zero Rust gate
         run: |
           if git ls-files | grep -E '\.rs$|Cargo\.toml$'; then echo "::error::Rust files are not allowed in tg-rl"; exit 1; fi
-      - name: Tests (includes the real Telegram DC2 auth_key exchange + encrypted ping)
+      - name: Tests (real-DC tests run only when the TG_API_ID/TG_API_HASH secrets exist; values are never echoed)
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: bun test tests/

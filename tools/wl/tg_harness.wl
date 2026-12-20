@@ -91,6 +91,10 @@ import tg_login::lg_password(4);
 import tg_client::cl_scratch(4);
 import tg_client::cl_host_override(4);
 import tg_client::cl_pump(4);
+import tg_client::cl_ping(4);
+import tg_net::time_offset(0);
+import tg_net::time_offset_set(1);
+import tg_client::cl_reconnect(4);
 import tg_qr::qr_encode(4);
 import tg_qr::qr_mask(4);
 import tg_qr::qr_term(4);
@@ -399,6 +403,38 @@ func cmd_login(cmd, out) {
   return emit(0, out, 1024);
 }
 
+func cmd_keepalive(cmd, out) {
+  // args: host port dc key272 | 8 config (4..11) | timeout_ms | flood | mode | max_tries | base_ms | (mode 3: session path, session key)
+  // mode 0: ping ; 1: ping, drop the TCP connection, cl_reconnect, ping ; 2: no connection at all, cl_reconnect only (backoff towards a dead port)
+  // mode 3: connect with a session file, set a clock offset, save, reopen -> restored offset
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+  cl_opt(0, u32arg(13), 0, 0);
+  let mode = u32arg(14);
+  zero(out, 64);
+  if (al(3) == 272) {
+    let q = 1; while (q <= 5) { cl_key_set(q, ao(3), 0, 0); q += 1; }
+    cl_host_override(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+  }
+  if (mode == 3) {   // session clock offset: open, report the restored offset (+24), optionally store a new one (arg 19 - 86400)
+    r = cl_session_open(sp_mk(ao(17), al(17)), sp_mk(ao(18), al(18)), 0, 0); if (r < 0) { return emit(r, out, 0); }
+    st64le(out + 24, time_offset());
+    if (u32arg(19) != 0) { time_offset_set(u32arg(19) - 86400); st64le(out + 32, cl_save(0, 0, 0, 0)); }
+    cl_session_close(0, 0, 0, 0);
+    return emit(0, out, 64);
+  }
+  if (mode != 2) { r = cl_connect(u32arg(2), sp_mk(ao(0), al(0)), u32arg(1), 0); if (r < 0) { return emit(r, out, 0); } }
+  if (mode == 0 || mode == 1) { st64le(out, cl_ping(u32arg(12), 0, 0, 0)); }
+  if (mode == 1) { net_close(); }
+  if (mode == 1 || mode == 2) {
+    st64le(out + 8, cl_reconnect(u32arg(15), u32arg(16), 0, 0));
+    if (mode == 1) { st64le(out + 16, cl_ping(u32arg(12), 0, 0, 0)); }
+  }
+  net_close();
+  return emit(0, out, 64);
+}
+
 func cmd_qr(cmd, out) {
   if (cmd == 70) { // text -> n(8) mask(8) | n*n module bytes
     let n = qr_encode(ao(0), al(0), out + 0x200000, out + 16);
@@ -434,10 +470,11 @@ export func main() {
   let r = 0;
   if (cmd < 30) { r = cmd_crypto(cmd, out); }
   else if (cmd >= 40 && cmd < 50) { r = cmd_tl(cmd, out); }
-  else if (cmd >= 50 && cmd < 60) { r = cmd_client(cmd, out); }
+  else if (cmd >= 50 && cmd < 60 && cmd != 54) { r = cmd_client(cmd, out); }
   else if (cmd >= 60 && cmd < 70) { r = cmd_session(cmd, out); }
   else if (cmd >= 70 && cmd < 80) { r = cmd_qr(cmd, out); }
   else if (cmd >= 80 && cmd < 90) { r = cmd_login(cmd, out); }
+  else if (cmd == 54) { r = cmd_keepalive(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;
