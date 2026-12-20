@@ -129,6 +129,7 @@ export func mt_send(body_off, body_len, content, z) {
   cpy(tx + 32, M_KEY + 88, 32);
   r = sha256(tx + 32, 32 + plen, M_H1, 0); if (r < 0) { return r; }
   cpy(M_MK, M_H1 + 8, 16);
+  zero(tx + 32, 32);                    // auth_key[88..120] slice must not outlive the hash
   r = derive(0); if (r < 0) { return r; }
   r = ige(1, (M_AESK << 32) | M_AESIV, sp_mk(p, plen), p); if (r < 0) { return r; }
   cpy(tx + 40, M_KID, 8); cpy(tx + 48, M_MK, 16);
@@ -181,7 +182,9 @@ func recv_packet(timeout_ms) {
   let r = derive(8); if (r < 0) { return r; }
   r = ige(0, (M_AESK << 32) | M_AESIV, sp_mk(p, cl), p); if (r < 0) { return r; }
   cpy(rx + 56, M_KEY + 96, 32);
-  r = sha256(rx + 56, 32 + cl, M_H1, 0); if (r < 0) { return r; }
+  r = sha256(rx + 56, 32 + cl, M_H1, 0);
+  zero(rx + 56, 32);                    // auth_key[96..128] slice must not outlive the hash
+  if (r < 0) { return r; }
   if (ceq(M_H1 + 8, M_MK, 16) == 0) { return TG_ERR_HASH; }
   if (ceq(p + 8, M_SESS, 8) == 0) { return TG_ERR_PROTO; }
   let blen = ld32le(p + 28);

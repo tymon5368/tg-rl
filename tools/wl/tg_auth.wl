@@ -292,6 +292,16 @@ func step3() {
 }
 
 // step 4: dh_gen_ok -> verify new_nonce_hash1, derive auth_key_id and the initial server salt
+// Clear every secret the exchange touched: new_nonce, b, g^ab, the temp AES key/iv, the RSA_PAD temp_key and every buffer that held
+// p_q_inner_data / the temp_key_xor block / hashes. keep_key = 1 keeps auth_key, key id and salt (success path); runs on EVERY exit.
+func wipe(keep_key) {
+  zero(A_NN, 32); zero(A_B, 256); zero(A_GAB, 256); zero(A_GB, 256); zero(A_KEY, 32); zero(A_IV, 32); zero(A_TMPKEY, 32);
+  zero(A_HH, 96); zero(A_H, 32); zero(A_W, 1024); zero(A_W2, 1024); zero(A_W3, 1024); zero(A_W4, 1024);
+  zero(A_ENC, 256); zero(A_ENC2, 256); zero(A_DIFF, 256);
+  if (keep_key == 0) { zero(A_AKEY, 256); zero(A_AKID, 8); zero(A_SALT, 8); }
+  return 0;
+}
+
 func step4() {
   let l = recv_plain(); if (l < 0) { return l; }
   if (l < 52) { return TG_ERR_PROTO; }
@@ -307,17 +317,17 @@ func step4() {
   if (ceq(A_HH + 4, A_RX + 56, 16) == 0) { return TG_ERR_HASH; }
   let i = 0;
   while (i < 8) { mem[A_SALT + i] = mem[A_NN + i] ^ mem[A_SN + i]; i += 1; }
-  zero(A_NN, 32); zero(A_B, 256); zero(A_GAB, 256); zero(A_KEY, 32); zero(A_IV, 32); zero(A_W2, 1024); zero(A_W, 1024);
+  wipe(1);
   return 0;
 }
 
 // full unauthenticated key exchange over a fresh intermediate-transport TCP connection (kept open on success)
 export func auth_exchange(host_span, port, z, z2) {
-  let r = tp_connect(host_span, port, TMO, 0); if (r < 0) { return r; }
-  r = step1(); if (r < 0) { net_close(); return r; }
-  r = step2(); if (r < 0) { net_close(); return r; }
-  r = step3(); if (r < 0) { net_close(); return r; }
-  r = step4(); if (r < 0) { net_close(); return r; }
+  let r = tp_connect(host_span, port, TMO, 0); if (r < 0) { wipe(0); return r; }
+  r = step1(); if (r < 0) { net_close(); wipe(0); return r; }
+  r = step2(); if (r < 0) { net_close(); wipe(0); return r; }
+  r = step3(); if (r < 0) { net_close(); wipe(0); return r; }
+  r = step4(); if (r < 0) { net_close(); wipe(0); return r; }
   return 0;
 }
 // out: auth_key(256) | auth_key_id(8) | server_salt(8) | time_offset(8)

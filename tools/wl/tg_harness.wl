@@ -157,6 +157,13 @@ func cmd_net(cmd, out) {
     if (r < 0) { return emit(r, out, 0); }
     return emit(0, out + 0x200, 8 + ld64le(out + 0x200));
   }
+  if (cmd == 36) { // exchange, then dump the tg_auth scratch (0x5000..0xA000) so tests can prove secrets are wiped: out = status(8) | dump
+    r = auth_exchange(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+    st64le(out, r);
+    cpy(out + 8, 0x5000, 0x5000);
+    net_close();
+    return emit(0, out, 8 + 0x5000);
+  }
   if (cmd == 31) { r = auth_kdf_test(ao(0), ao(1), out, 0); return emit(r, out, r < 0 ? 0 : r); }
   if (cmd == 32) { // connect only: host port -> 0 / error
     r = tp_connect(sp_mk(ao(0), al(0)), u32arg(1), 8000, 0); net_close(); return emit(r, out, 0);

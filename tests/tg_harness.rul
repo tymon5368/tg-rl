@@ -1719,53 +1719,68 @@ $f74_45 = Add 8 $f74_44
 $f74_46 = Call 70(0, $f74_42, $f74_45)
 Return $f74_46
 End
-$f74_47 = CmpEq %cmd_0 31
+$f74_47 = CmpEq %cmd_0 36
 If $f74_47
 $f74_48 = Call 65(0)
-$f74_49 = Call 65(1)
-$f74_50 = Call 26($f74_48, $f74_49, %out_1, 0)
-%r_2_0 = $f74_50
-$f74_51 = CmpLt %r_2_0 0
-If $f74_51
+$f74_49 = Call 66(0)
+$f74_50 = Call 37($f74_48, $f74_49)
+$f74_51 = Call 67(1)
+$f74_52 = Call 24($f74_50, $f74_51, 0, 0)
+%r_2_0 = $f74_52
+$f74_53 = Call 46(%out_1, %r_2_0)
+$f74_54 = Add %out_1 8
+$f74_55 = Call 48($f74_54, 20480, 20480)
+$f74_56 = Call 19()
+$f74_57 = Call 70(0, %out_1, 20488)
+Return $f74_57
+End
+$f74_58 = CmpEq %cmd_0 31
+If $f74_58
+$f74_59 = Call 65(0)
+$f74_60 = Call 65(1)
+$f74_61 = Call 26($f74_59, $f74_60, %out_1, 0)
+%r_2_0 = $f74_61
+$f74_62 = CmpLt %r_2_0 0
+If $f74_62
 %t_3_1 = 0
 Else
 %t_3_1 = %r_2_0
 End
-$f74_52 = Call 70(%r_2_0, %out_1, %t_3_1)
-Return $f74_52
+$f74_63 = Call 70(%r_2_0, %out_1, %t_3_1)
+Return $f74_63
 End
-$f74_53 = CmpEq %cmd_0 32
-If $f74_53
-$f74_54 = Call 65(0)
-$f74_55 = Call 66(0)
-$f74_56 = Call 37($f74_54, $f74_55)
-$f74_57 = Call 67(1)
-$f74_58 = Call 21($f74_56, $f74_57, 8000, 0)
-%r_2_0 = $f74_58
-$f74_59 = Call 19()
-$f74_60 = Call 70(%r_2_0, %out_1, 0)
-Return $f74_60
+$f74_64 = CmpEq %cmd_0 32
+If $f74_64
+$f74_65 = Call 65(0)
+$f74_66 = Call 66(0)
+$f74_67 = Call 37($f74_65, $f74_66)
+$f74_68 = Call 67(1)
+$f74_69 = Call 21($f74_67, $f74_68, 8000, 0)
+%r_2_0 = $f74_69
+$f74_70 = Call 19()
+$f74_71 = Call 70(%r_2_0, %out_1, 0)
+Return $f74_71
 End
-$f74_61 = CmpEq %cmd_0 33
-If $f74_61
+$f74_72 = CmpEq %cmd_0 33
+If $f74_72
 %i_3_2 = 0
 %bad_4_3 = 0
 %prev_5_4 = 0
 Block
 Loop proof=0
-$f74_62 = CmpLt %i_3_2 100
-$f74_63 = MaskNot $f74_62
-BrIf $f74_63 1
+$f74_73 = CmpLt %i_3_2 100
+$f74_74 = MaskNot $f74_73
+BrIf $f74_74 1
 Block
-$f74_64 = Call 23()
-%id_6_5 = $f74_64
-$f74_66 = CmpGt %id_6_5 %prev_5_4
-$f74_65 = MaskNot $f74_66
-$f74_67 = BitAnd %id_6_5 3
-$f74_69 = CmpEq $f74_67 0
-$f74_68 = MaskNot $f74_69
-$f74_70 = MaskOr $f74_65 $f74_68
-If $f74_70
+$f74_75 = Call 23()
+%id_6_5 = $f74_75
+$f74_77 = CmpGt %id_6_5 %prev_5_4
+$f74_76 = MaskNot $f74_77
+$f74_78 = BitAnd %id_6_5 3
+$f74_80 = CmpEq $f74_78 0
+$f74_79 = MaskNot $f74_80
+$f74_81 = MaskOr $f74_76 $f74_79
+If $f74_81
 %bad_4_3 = Add %bad_4_3 1
 End
 %prev_5_4 = %id_6_5
@@ -1774,15 +1789,15 @@ End
 Br 0
 End
 End
-$f74_71 = Call 46(%out_1, %prev_5_4)
-$f74_72 = Add %out_1 8
-$f74_73 = Call 22()
-$f74_74 = Call 46($f74_72, $f74_73)
-$f74_75 = Call 70(%bad_4_3, %out_1, 16)
-Return $f74_75
+$f74_82 = Call 46(%out_1, %prev_5_4)
+$f74_83 = Add %out_1 8
+$f74_84 = Call 22()
+$f74_85 = Call 46($f74_83, $f74_84)
+$f74_86 = Call 70(%bad_4_3, %out_1, 16)
+Return $f74_86
 End
-$f74_76 = Call 70(-999, 0, 0)
-Return $f74_76
+$f74_87 = Call 70(-999, 0, 0)
+Return $f74_87
 End 0
 
 # func 75: main

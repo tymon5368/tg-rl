@@ -52,20 +52,21 @@ ffi 24 lib="libcrypto.so.3" sym="BN_bn2binpad" params=i64,ptr_mut,i64 ret=i64 wo
 ffi 25 lib="libcrypto.so.3" sym="BN_set_word" params=i64,i64 ret=i64 worker_safe=true
 ffi 26 lib="libcrypto.so.3" sym="BN_add_word" params=i64,i64 ret=i64 worker_safe=true
 ffi 27 lib="libcrypto.so.3" sym="BN_mod_exp" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 28 lib="libcrypto.so.3" sym="BN_gcd" params=i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 29 lib="libcrypto.so.3" sym="BN_mod_sqr" params=i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 30 lib="libcrypto.so.3" sym="BN_mod_mul" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 31 lib="libcrypto.so.3" sym="BN_mod_add" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 32 lib="libcrypto.so.3" sym="BN_mod_sub" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 33 lib="libcrypto.so.3" sym="BN_nnmod" params=i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 34 lib="libcrypto.so.3" sym="BN_cmp" params=i64,i64 ret=i64 worker_safe=true
-ffi 35 lib="libcrypto.so.3" sym="BN_is_one" params=i64 ret=i64 worker_safe=true
-ffi 36 lib="libcrypto.so.3" sym="BN_is_bit_set" params=i64,i64 ret=i64 worker_safe=true
-ffi 37 lib="libcrypto.so.3" sym="BN_div" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 38 lib="libcrypto.so.3" sym="BN_sub" params=i64,i64,i64 ret=i64 worker_safe=true
-ffi 39 lib="libcrypto.so.3" sym="BN_add" params=i64,i64,i64 ret=i64 worker_safe=true
-ffi 40 lib="libcrypto.so.3" sym="BN_mul" params=i64,i64,i64,i64 ret=i64 worker_safe=true
-ffi 41 lib="libcrypto.so.3" sym="BN_num_bits" params=i64 ret=i64 worker_safe=true
+ffi 28 lib="libcrypto.so.3" sym="BN_set_flags" params=i64,i64 ret=void worker_safe=true
+ffi 29 lib="libcrypto.so.3" sym="BN_gcd" params=i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 30 lib="libcrypto.so.3" sym="BN_mod_sqr" params=i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 31 lib="libcrypto.so.3" sym="BN_mod_mul" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 32 lib="libcrypto.so.3" sym="BN_mod_add" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 33 lib="libcrypto.so.3" sym="BN_mod_sub" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 34 lib="libcrypto.so.3" sym="BN_nnmod" params=i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 35 lib="libcrypto.so.3" sym="BN_cmp" params=i64,i64 ret=i64 worker_safe=true
+ffi 36 lib="libcrypto.so.3" sym="BN_is_one" params=i64 ret=i64 worker_safe=true
+ffi 37 lib="libcrypto.so.3" sym="BN_is_bit_set" params=i64,i64 ret=i64 worker_safe=true
+ffi 38 lib="libcrypto.so.3" sym="BN_div" params=i64,i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 39 lib="libcrypto.so.3" sym="BN_sub" params=i64,i64,i64 ret=i64 worker_safe=true
+ffi 40 lib="libcrypto.so.3" sym="BN_add" params=i64,i64,i64 ret=i64 worker_safe=true
+ffi 41 lib="libcrypto.so.3" sym="BN_mul" params=i64,i64,i64,i64 ret=i64 worker_safe=true
+ffi 42 lib="libcrypto.so.3" sym="BN_num_bits" params=i64 ret=i64 worker_safe=true
 
 proof 1 rule=region_decl target=0 lo=0 hi=67108864 witness=u8:plain
 proof 2 rule=region_decl target=1 lo=0 hi=67108864 witness=u8:plain
@@ -1922,74 +1923,77 @@ If $f42_63
 End
 $f42_64 = CmpEq %rc_18_14 0
 If $f42_64
-$f42_65 = Add %r_17_13 0
-$f42_66 = Add %b_14_10 0
-$f42_67 = Add %e_15_11 0
-$f42_68 = Add %m_16_12 0
-$f42_69 = Add %ctx_13_9 0
-_ = CallArg i64x1 proof=1 a=$f42_68 b=$f42_69 c=none
-$f42_70 = FfiCall i64x1 a=27 b=$f42_65 c=$f42_66 d=$f42_67
-$f42_71 = Shl $f42_70 32
-$f42_72 = ShrS $f42_71 32
-%x_19_15 = $f42_72
-$f42_74 = CmpEq %x_19_15 1
-$f42_73 = MaskNot $f42_74
-If $f42_73
+$f42_65 = Add %e_15_11 0
+$f42_66 = ConstI64 i64x1 const_i64=4
+$f42_67 = FfiCall i64x1 a=28 b=$f42_65 c=$f42_66 d=none
+$f42_68 = Add %r_17_13 0
+$f42_69 = Add %b_14_10 0
+$f42_70 = Add %e_15_11 0
+$f42_71 = Add %m_16_12 0
+$f42_72 = Add %ctx_13_9 0
+_ = CallArg i64x1 proof=1 a=$f42_71 b=$f42_72 c=none
+$f42_73 = FfiCall i64x1 a=27 b=$f42_68 c=$f42_69 d=$f42_70
+$f42_74 = Shl $f42_73 32
+$f42_75 = ShrS $f42_74 32
+%x_19_15 = $f42_75
+$f42_77 = CmpEq %x_19_15 1
+$f42_76 = MaskNot $f42_77
+If $f42_76
 %rc_18_14 = -3
 End
 End
-$f42_75 = CmpEq %rc_18_14 0
-If $f42_75
-$f42_76 = Add %r_17_13 0
-$f42_77 = ConstI64 i64x1 const_i64=0
-$f42_78 = Add %ml_9_5 0
-$f42_79 = Add %ml_9_5 0
-$f42_80 = FfiBuf i64x1 a=1 b=ptr_mut c=$f42_77 d=$f42_78
-$f42_81 = FfiCall i64x1 a=24 b=$f42_76 c=$f42_80 d=$f42_79
-$f42_82 = Shl $f42_81 32
-$f42_83 = ShrS $f42_82 32
-%y_19_16 = $f42_83
-$f42_85 = CmpEq %y_19_16 %ml_9_5
-$f42_84 = MaskNot $f42_85
-If $f42_84
+$f42_78 = CmpEq %rc_18_14 0
+If $f42_78
+$f42_79 = Add %r_17_13 0
+$f42_80 = ConstI64 i64x1 const_i64=0
+$f42_81 = Add %ml_9_5 0
+$f42_82 = Add %ml_9_5 0
+$f42_83 = FfiBuf i64x1 a=1 b=ptr_mut c=$f42_80 d=$f42_81
+$f42_84 = FfiCall i64x1 a=24 b=$f42_79 c=$f42_83 d=$f42_82
+$f42_85 = Shl $f42_84 32
+$f42_86 = ShrS $f42_85 32
+%y_19_16 = $f42_86
+$f42_88 = CmpEq %y_19_16 %ml_9_5
+$f42_87 = MaskNot $f42_88
+If $f42_87
 %rc_18_14 = -3
 End
 End
-$f42_86 = CmpEq %rc_18_14 0
-If $f42_86
-$f42_87 = Call 17(%out_off_3, 0, %ml_9_5)
+$f42_89 = CmpEq %rc_18_14 0
+If $f42_89
+$f42_90 = Call 17(%out_off_3, 0, %ml_9_5)
 %rc_18_14 = %ml_9_5
 End
-$f42_88 = Call 21(0, %ml_9_5)
-$f42_90 = CmpEq %b_14_10 0
-$f42_89 = MaskNot $f42_90
-If $f42_89
-$f42_91 = Add %b_14_10 0
-$f42_92 = FfiCall i64x1 a=22 b=$f42_91 c=none d=none
+$f42_91 = Call 21(0, %ml_9_5)
+$f42_93 = CmpEq %b_14_10 0
+$f42_92 = MaskNot $f42_93
+If $f42_92
+$f42_94 = Add %b_14_10 0
+$f42_95 = FfiCall i64x1 a=22 b=$f42_94 c=none d=none
 End
-$f42_94 = CmpEq %e_15_11 0
-$f42_93 = MaskNot $f42_94
-If $f42_93
-$f42_95 = Add %e_15_11 0
-$f42_96 = FfiCall i64x1 a=22 b=$f42_95 c=none d=none
+$f42_97 = CmpEq %e_15_11 0
+$f42_96 = MaskNot $f42_97
+If $f42_96
+$f42_98 = Add %e_15_11 0
+$f42_99 = FfiCall i64x1 a=22 b=$f42_98 c=none d=none
 End
-$f42_98 = CmpEq %m_16_12 0
-$f42_97 = MaskNot $f42_98
-If $f42_97
-$f42_99 = Add %m_16_12 0
-$f42_100 = FfiCall i64x1 a=22 b=$f42_99 c=none d=none
+$f42_101 = CmpEq %m_16_12 0
+$f42_100 = MaskNot $f42_101
+If $f42_100
+$f42_102 = Add %m_16_12 0
+$f42_103 = FfiCall i64x1 a=22 b=$f42_102 c=none d=none
 End
-$f42_102 = CmpEq %r_17_13 0
-$f42_101 = MaskNot $f42_102
-If $f42_101
-$f42_103 = Add %r_17_13 0
-$f42_104 = FfiCall i64x1 a=22 b=$f42_103 c=none d=none
+$f42_105 = CmpEq %r_17_13 0
+$f42_104 = MaskNot $f42_105
+If $f42_104
+$f42_106 = Add %r_17_13 0
+$f42_107 = FfiCall i64x1 a=22 b=$f42_106 c=none d=none
 End
-$f42_106 = CmpEq %ctx_13_9 0
-$f42_105 = MaskNot $f42_106
-If $f42_105
-$f42_107 = Add %ctx_13_9 0
-$f42_108 = FfiCall i64x1 a=20 b=$f42_107 c=none d=none
+$f42_109 = CmpEq %ctx_13_9 0
+$f42_108 = MaskNot $f42_109
+If $f42_108
+$f42_110 = Add %ctx_13_9 0
+$f42_111 = FfiCall i64x1 a=20 b=$f42_110 c=none d=none
 End
 Return %rc_18_14
 End 0
@@ -2142,7 +2146,7 @@ $f43_67 = Add %b_15_11 0
 $f43_68 = Add %m_16_12 0
 $f43_69 = Add %ctx_13_9 0
 _ = CallArg i64x1 proof=1 a=$f43_68 b=$f43_69 c=none
-$f43_70 = FfiCall i64x1 a=30 b=$f43_65 c=$f43_66 d=$f43_67
+$f43_70 = FfiCall i64x1 a=31 b=$f43_65 c=$f43_66 d=$f43_67
 $f43_71 = Shl $f43_70 32
 $f43_72 = ShrS $f43_71 32
 %x_19_15 = $f43_72
@@ -2356,7 +2360,7 @@ $f44_67 = Add %b_15_11 0
 $f44_68 = Add %m_16_12 0
 $f44_69 = Add %ctx_13_9 0
 _ = CallArg i64x1 proof=1 a=$f44_68 b=$f44_69 c=none
-$f44_70 = FfiCall i64x1 a=32 b=$f44_65 c=$f44_66 d=$f44_67
+$f44_70 = FfiCall i64x1 a=33 b=$f44_65 c=$f44_66 d=$f44_67
 $f44_71 = Shl $f44_70 32
 $f44_72 = ShrS $f44_71 32
 %x_19_15 = $f44_72
@@ -2570,7 +2574,7 @@ $f45_67 = Add %b_15_11 0
 $f45_68 = Add %m_16_12 0
 $f45_69 = Add %ctx_13_9 0
 _ = CallArg i64x1 proof=1 a=$f45_68 b=$f45_69 c=none
-$f45_70 = FfiCall i64x1 a=31 b=$f45_65 c=$f45_66 d=$f45_67
+$f45_70 = FfiCall i64x1 a=32 b=$f45_65 c=$f45_66 d=$f45_67
 $f45_71 = Shl $f45_70 32
 $f45_72 = ShrS $f45_71 32
 %x_19_15 = $f45_72
@@ -2753,7 +2757,7 @@ $f46_53 = Add %a_11_7 0
 $f46_54 = Add %b_12_8 0
 $f46_55 = Add %ctx_10_6 0
 _ = CallArg i64x1 proof=1 a=$f46_55 b=none c=none
-$f46_56 = FfiCall i64x1 a=40 b=$f46_52 c=$f46_53 d=$f46_54
+$f46_56 = FfiCall i64x1 a=41 b=$f46_52 c=$f46_53 d=$f46_54
 $f46_57 = Shl $f46_56 32
 $f46_58 = ShrS $f46_57 32
 %x_15_11 = $f46_58
@@ -2922,7 +2926,7 @@ $f47_48 = CmpEq %rc_13_9 0
 If $f47_48
 $f47_49 = Add %a_10_6 0
 $f47_50 = Add %b_11_7 0
-$f47_51 = FfiCall i64x1 a=34 b=$f47_49 c=$f47_50 d=none
+$f47_51 = FfiCall i64x1 a=35 b=$f47_49 c=$f47_50 d=none
 $f47_52 = Shl $f47_51 32
 $f47_53 = ShrS $f47_52 32
 $f47_54 = CmpLt $f47_53 0
@@ -2935,7 +2939,7 @@ If $f47_55
 $f47_56 = Add %r_12_8 0
 $f47_57 = Add %a_10_6 0
 $f47_58 = Add %b_11_7 0
-$f47_59 = FfiCall i64x1 a=38 b=$f47_56 c=$f47_57 d=$f47_58
+$f47_59 = FfiCall i64x1 a=39 b=$f47_56 c=$f47_57 d=$f47_58
 $f47_60 = Shl $f47_59 32
 $f47_61 = ShrS $f47_60 32
 %x_14_10 = $f47_61
@@ -3217,7 +3221,7 @@ If $f49_42
 %found_15_11 = 0
 $f49_43 = Add %n_6_2 0
 $f49_44 = ConstI64 i64x1 const_i64=0
-$f49_45 = FfiCall i64x1 a=36 b=$f49_43 c=$f49_44 d=none
+$f49_45 = FfiCall i64x1 a=37 b=$f49_43 c=$f49_44 d=none
 $f49_46 = Shl $f49_45 32
 $f49_47 = ShrS $f49_46 32
 $f49_48 = CmpEq $f49_47 0
@@ -3265,7 +3269,7 @@ $f49_75 = Add %x_7_3 0
 $f49_76 = Add %n_6_2 0
 $f49_77 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_77 b=none c=none
-$f49_78 = FfiCall i64x1 a=29 b=$f49_74 c=$f49_75 d=$f49_76
+$f49_78 = FfiCall i64x1 a=30 b=$f49_74 c=$f49_75 d=$f49_76
 $f49_79 = Shl $f49_78 32
 $f49_80 = ShrS $f49_79 32
 $f49_81 = Add %t_9_5 0
@@ -3278,7 +3282,7 @@ $f49_87 = Add %t_9_5 0
 $f49_88 = Add %n_6_2 0
 $f49_89 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_89 b=none c=none
-$f49_90 = FfiCall i64x1 a=33 b=$f49_86 c=$f49_87 d=$f49_88
+$f49_90 = FfiCall i64x1 a=34 b=$f49_86 c=$f49_87 d=$f49_88
 $f49_91 = Shl $f49_90 32
 $f49_92 = ShrS $f49_91 32
 $f49_93 = Add %t_9_5 0
@@ -3286,7 +3290,7 @@ $f49_94 = Add %y_8_4 0
 $f49_95 = Add %n_6_2 0
 $f49_96 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_96 b=none c=none
-$f49_97 = FfiCall i64x1 a=29 b=$f49_93 c=$f49_94 d=$f49_95
+$f49_97 = FfiCall i64x1 a=30 b=$f49_93 c=$f49_94 d=$f49_95
 $f49_98 = Shl $f49_97 32
 $f49_99 = ShrS $f49_98 32
 $f49_100 = Add %t_9_5 0
@@ -3299,7 +3303,7 @@ $f49_106 = Add %t_9_5 0
 $f49_107 = Add %n_6_2 0
 $f49_108 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_108 b=none c=none
-$f49_109 = FfiCall i64x1 a=33 b=$f49_105 c=$f49_106 d=$f49_107
+$f49_109 = FfiCall i64x1 a=34 b=$f49_105 c=$f49_106 d=$f49_107
 $f49_110 = Shl $f49_109 32
 $f49_111 = ShrS $f49_110 32
 $f49_112 = Add %t_9_5 0
@@ -3307,7 +3311,7 @@ $f49_113 = Add %y_8_4 0
 $f49_114 = Add %n_6_2 0
 $f49_115 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_115 b=none c=none
-$f49_116 = FfiCall i64x1 a=29 b=$f49_112 c=$f49_113 d=$f49_114
+$f49_116 = FfiCall i64x1 a=30 b=$f49_112 c=$f49_113 d=$f49_114
 $f49_117 = Shl $f49_116 32
 $f49_118 = ShrS $f49_117 32
 $f49_119 = Add %t_9_5 0
@@ -3320,7 +3324,7 @@ $f49_125 = Add %t_9_5 0
 $f49_126 = Add %n_6_2 0
 $f49_127 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_127 b=none c=none
-$f49_128 = FfiCall i64x1 a=33 b=$f49_124 c=$f49_125 d=$f49_126
+$f49_128 = FfiCall i64x1 a=34 b=$f49_124 c=$f49_125 d=$f49_126
 $f49_129 = Shl $f49_128 32
 $f49_130 = ShrS $f49_129 32
 $f49_131 = Add %df_11_7 0
@@ -3329,7 +3333,7 @@ $f49_133 = Add %y_8_4 0
 $f49_134 = Add %n_6_2 0
 $f49_135 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_134 b=$f49_135 c=none
-$f49_136 = FfiCall i64x1 a=32 b=$f49_131 c=$f49_132 d=$f49_133
+$f49_136 = FfiCall i64x1 a=33 b=$f49_131 c=$f49_132 d=$f49_133
 $f49_137 = Shl $f49_136 32
 $f49_138 = ShrS $f49_137 32
 $f49_139 = Add %d_10_6 0
@@ -3337,11 +3341,11 @@ $f49_140 = Add %df_11_7 0
 $f49_141 = Add %n_6_2 0
 $f49_142 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_142 b=none c=none
-$f49_143 = FfiCall i64x1 a=28 b=$f49_139 c=$f49_140 d=$f49_141
+$f49_143 = FfiCall i64x1 a=29 b=$f49_139 c=$f49_140 d=$f49_141
 $f49_144 = Shl $f49_143 32
 $f49_145 = ShrS $f49_144 32
 $f49_146 = Add %d_10_6 0
-$f49_147 = FfiCall i64x1 a=35 b=$f49_146 c=none d=none
+$f49_147 = FfiCall i64x1 a=36 b=$f49_146 c=none d=none
 $f49_148 = Shl $f49_147 32
 $f49_149 = ShrS $f49_148 32
 $f49_150 = CmpEq $f49_149 0
@@ -3359,7 +3363,7 @@ $f49_151 = CmpEq %found_15_11 1
 If $f49_151
 $f49_152 = Add %d_10_6 0
 $f49_153 = Add %n_6_2 0
-$f49_154 = FfiCall i64x1 a=34 b=$f49_152 c=$f49_153 d=none
+$f49_154 = FfiCall i64x1 a=35 b=$f49_152 c=$f49_153 d=none
 $f49_155 = Shl $f49_154 32
 $f49_156 = ShrS $f49_155 32
 $f49_157 = CmpEq $f49_156 0
@@ -3384,12 +3388,12 @@ $f49_162 = Add %n_6_2 0
 $f49_163 = Add %d_10_6 0
 $f49_164 = Add %ctx_5_1 0
 _ = CallArg i64x1 proof=1 a=$f49_163 b=$f49_164 c=none
-$f49_165 = FfiCall i64x1 a=37 b=$f49_160 c=$f49_161 d=$f49_162
+$f49_165 = FfiCall i64x1 a=38 b=$f49_160 c=$f49_161 d=$f49_162
 $f49_166 = Shl $f49_165 32
 $f49_167 = ShrS $f49_166 32
 $f49_168 = Add %d_10_6 0
 $f49_169 = Add %q_12_8 0
-$f49_170 = FfiCall i64x1 a=34 b=$f49_168 c=$f49_169 d=none
+$f49_170 = FfiCall i64x1 a=35 b=$f49_168 c=$f49_169 d=none
 $f49_171 = Shl $f49_170 32
 $f49_172 = ShrS $f49_171 32
 $f49_173 = CmpGt $f49_172 0

@@ -32,6 +32,7 @@ ffi f_bn_bn2binpad "libcrypto.so.3" "BN_bn2binpad" (i, mut, i) -> i32;
 ffi f_bn_setw "libcrypto.so.3" "BN_set_word" (i, i) -> i32;
 ffi f_bn_addw "libcrypto.so.3" "BN_add_word" (i, i) -> i32;
 ffi f_bn_modexp "libcrypto.so.3" "BN_mod_exp" (i, i, i, i, i) -> i32;
+ffi f_bn_setflags "libcrypto.so.3" "BN_set_flags" (i, i) -> void;
 ffi f_bn_gcd "libcrypto.so.3" "BN_gcd" (i, i, i, i) -> i32;
 ffi f_bn_msqr "libcrypto.so.3" "BN_mod_sqr" (i, i, i, i) -> i32;
 ffi f_bn_mmul "libcrypto.so.3" "BN_mod_mul" (i, i, i, i, i) -> i32;
@@ -222,6 +223,7 @@ export func modexp(base_span, exp_span, mod_span, out_off) {
   let rc = 0;
   if (ctx == 0 || b == 0 || e == 0 || m == 0 || r == 0) { rc = TG_ERR_CRYPTO; }
   if (rc == 0) {
+    f_bn_setflags(e, 4);                 // BN_FLG_CONSTTIME on the exponent: BN_mod_exp takes the constant-time Montgomery path (secret b, SRP a/x)
     let x = f_bn_modexp(r, b, e, m, ctx);
     if (x != 1) { rc = TG_ERR_CRYPTO; }
   }
