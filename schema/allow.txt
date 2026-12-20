@@ -1,0 +1,1 @@
+# names whose ids/field indexes tlgen exports as C_*/M_*/F_* wl constants

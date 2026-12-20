@@ -38,6 +38,10 @@ import tg_mtproto::mt_send(4);
 import tg_mtproto::mt_poll(4);
 import tg_mtproto::mt_cur(4);
 import tg_mtproto::mt_flush_acks(4);
+import tg_tl::tl_cfg(4);
+import tg_tl::tl_decode(4);
+import tg_tl::tl_count(4);
+import tg_tl::tl_errid(4);
 include "prelude.wl";
 
 const ARGT = 0x4100;
@@ -55,7 +59,7 @@ func parse_args(base, n) {
     let l = ld32be(base + p);
     p += 4;
     if (p + l > n) { return TG_ERR_PROTO; }
-    if (k >= 16) { return TG_ERR_PROTO; }
+    if (k >= 100) { return TG_ERR_PROTO; }
     st32be(ARGT + k * 8, base + p);
     st32be(ARGT + k * 8 + 4, l);
     p += l; k += 1;
@@ -177,6 +181,30 @@ func cmd_net(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+func cmd_tl(cmd, out) {
+  let r = 0;
+  if (cmd == 40) { // decode: bytes hint -> base(8) consumed(8) count(8) errid(8) | tape
+    tl_cfg(out + 32, 60000, 0, 0);
+    r = tl_decode(ao(0), al(0), u32arg(1), 0);
+    st64le(out, ao(0)); st64le(out + 8, r < 0 ? 0 : r); st64le(out + 16, tl_count(0, 0, 0, 0)); st64le(out + 24, tl_errid(0, 0, 0, 0));
+    return emit(r, out, 32 + tl_count(0, 0, 0, 0) * 16);
+  }
+  if (cmd == 41) { // batch: every arg is one object (hint 0) -> repeated [base consumed count errid | tape]
+    let w = out; let i = 0; let n = ld64le(0x4E00);
+    while (i < n) {
+      if (w + 0x2000 > out + 0x700000) { return emit(TG_ERR_TOO_BIG, 0, 0); }
+      tl_cfg(w + 32, 4000, 0, 0);
+      r = tl_decode(ao(i), al(i), 0, 0);
+      let cnt = tl_count(0, 0, 0, 0);
+      st64le(w, ao(i)); st64le(w + 8, r < 0 ? r : r); st64le(w + 16, cnt); st64le(w + 24, tl_errid(0, 0, 0, 0));
+      w += 32 + cnt * 16;
+      i += 1;
+    }
+    return emit(0, out, w - out);
+  }
+  return emit(-999, 0, 0);
+}
+
 export func main() {
   init();
   net_init();
@@ -184,10 +212,12 @@ export func main() {
   let n = read_all();
   let k = parse_args(IN_BASE, n);
   if (k < 0) { emit(k, 0, 0); sys_exit(1); return 1; }
+  st64le(0x4E00, k);
   let out = ((IN_BASE + n + 0x1000) + 15) & -16;
   if (ensure_mem(out + 0x800000) < 0) { emit(TG_ERR_NOMEM, 0, 0); sys_exit(1); return 1; }
   let r = 0;
   if (cmd < 30) { r = cmd_crypto(cmd, out); }
+  else if (cmd >= 40 && cmd < 50) { r = cmd_tl(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;
