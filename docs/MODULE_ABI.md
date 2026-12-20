@@ -13,6 +13,7 @@ All modules share three regions exported by `tg_crypto` and imported by the othe
 | `0x4000..0x4FFF` | harness only | argv/arg table/status |
 | `0x5000..0xA000` | tg_auth | handshake state: nonces, auth_key (`0x5100`, 256 B), key id (`0x5200`), salt (`0x5208`), packet/working buffers |
 | `0xB000..0xBFFF` | tg_mtproto | installed key, session id, seq, salt, container cursor, event fields, ack queue |
+| `0xC000..0xC83F` | tg_mtproto | incoming msg_id replay ring: counter (`0xC000`) + last 256 accepted server msg_ids (`0xC040`) |
 | caller-owned | tg_mtproto | rx/tx packet buffers (`mt_cfg(rx_off, rx_cap, tx_off, tx_cap)`; each needs >= 4096 B, 64 B headroom is used for the hash prefix) |
 
 ## Entry points

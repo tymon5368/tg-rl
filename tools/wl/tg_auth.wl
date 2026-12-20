@@ -65,6 +65,14 @@ const A_GAB = 0x9400;
 const A_DIFF = 0x9500;
 const TMO = 20000;
 
+// The generator must generate the subgroup of prime order (p-1)/2, i.e. be a quadratic residue mod the pinned safe prime
+// (core.telegram.org/mtproto/security_guidelines#g-a-and-g-b-validation). For this p (p%8=3, p%3=2, p%5=3, p%7=6, p%24=11)
+// of g in 2..7 that leaves g = 3, 4, 7; g = 2, 5, 6 are non-residues and must be rejected.
+func g_ok(g) {
+  if (g == 3 || g == 4 || g == 7) { return 1; }
+  return 0;
+}
+export func dh_g_ok(g, z, z2, z3) { return g_ok(g); }
 export func auth_kdf_test(nn_off, sn_off, out, z) {
   cpy(A_NN, nn_off, 32); cpy(A_SN, sn_off, 16);
   let r = kdf();
@@ -237,7 +245,7 @@ func step3() {
   if (ld32le(p0) != 0xb5890dba) { return TG_ERR_PROTO; }
   if (ceq(p0 + 4, A_NONCE, 16) == 0 || ceq(p0 + 20, A_SN, 16) == 0) { return TG_ERR_NONCE; }
   let g = ld32le(p0 + 36);
-  if (g < 2 || g > 7) { return TG_ERR_DH; }
+  if (g_ok(g) == 0) { return TG_ERR_DH; }
   let ps = tl_bytes_span(p0 + 40, dend); if (ps < 0) { return TG_ERR_TL; }
   if (sp_len(ps) != 256) { return TG_ERR_DH; }
   cd2mem(A_P, DH_PRIME.off, 256);

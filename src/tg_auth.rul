@@ -20,9 +20,10 @@ import func tg_net::tp_recv 11
 import func tg_net::msg_id_next 12
 import func tg_net::set_time_offset 13
 import func tg_net::time_offset 14
-export func tg_auth::auth_kdf_test 46
-export func tg_auth::auth_exchange 57
-export func tg_auth::auth_out 58
+export func tg_auth::dh_g_ok 47
+export func tg_auth::auth_kdf_test 48
+export func tg_auth::auth_exchange 59
+export func tg_auth::auth_out 60
 
 
 data seg 0 {
@@ -81,196 +82,204 @@ proof 47 rule=func_sig target=42 lo=1 hi=i64 witness=i64
 proof 48 rule=func_sig target=43 lo=3 hi=i64,i64,i64 witness=i64
 proof 49 rule=func_sig target=44 lo=2 hi=i64,i64 witness=i64
 proof 50 rule=func_sig target=45 lo=3 hi=i64,i64,i64 witness=i64
-proof 51 rule=func_sig target=46 lo=4 hi=i64,i64,i64,i64 witness=i64
-proof 52 rule=func_sig target=47 lo=0 hi=0 witness=i64
-proof 53 rule=func_sig target=48 lo=1 hi=i64 witness=i64
+proof 51 rule=func_sig target=46 lo=1 hi=i64 witness=i64
+proof 52 rule=func_sig target=47 lo=4 hi=i64,i64,i64,i64 witness=i64
+proof 53 rule=func_sig target=48 lo=4 hi=i64,i64,i64,i64 witness=i64
 proof 54 rule=func_sig target=49 lo=0 hi=0 witness=i64
-proof 55 rule=func_sig target=50 lo=2 hi=i64,i64 witness=i64
-proof 56 rule=func_sig target=51 lo=1 hi=i64 witness=i64
-proof 57 rule=func_sig target=52 lo=0 hi=0 witness=i64
+proof 55 rule=func_sig target=50 lo=1 hi=i64 witness=i64
+proof 56 rule=func_sig target=51 lo=0 hi=0 witness=i64
+proof 57 rule=func_sig target=52 lo=2 hi=i64,i64 witness=i64
 proof 58 rule=func_sig target=53 lo=1 hi=i64 witness=i64
 proof 59 rule=func_sig target=54 lo=0 hi=0 witness=i64
-proof 60 rule=func_sig target=55 lo=0 hi=0 witness=i64
+proof 60 rule=func_sig target=55 lo=1 hi=i64 witness=i64
 proof 61 rule=func_sig target=56 lo=0 hi=0 witness=i64
-proof 62 rule=func_sig target=57 lo=4 hi=i64,i64,i64,i64 witness=i64
-proof 63 rule=func_sig target=58 lo=4 hi=i64,i64,i64,i64 witness=i64
-proof 64 rule=func_region_effect func=0 slot=0 pre=owned post=owned
-proof 65 rule=func_region_effect func=0 slot=1 pre=owned post=owned
-proof 66 rule=func_region_effect func=0 slot=2 pre=owned post=owned
-proof 67 rule=func_region_effect func=1 slot=0 pre=owned post=owned
-proof 68 rule=func_region_effect func=1 slot=1 pre=owned post=owned
-proof 69 rule=func_region_effect func=1 slot=2 pre=owned post=owned
-proof 70 rule=func_region_effect func=2 slot=0 pre=owned post=owned
-proof 71 rule=func_region_effect func=2 slot=1 pre=owned post=owned
-proof 72 rule=func_region_effect func=2 slot=2 pre=owned post=owned
-proof 73 rule=func_region_effect func=3 slot=0 pre=owned post=owned
-proof 74 rule=func_region_effect func=3 slot=1 pre=owned post=owned
-proof 75 rule=func_region_effect func=3 slot=2 pre=owned post=owned
-proof 76 rule=func_region_effect func=4 slot=0 pre=owned post=owned
-proof 77 rule=func_region_effect func=4 slot=1 pre=owned post=owned
-proof 78 rule=func_region_effect func=4 slot=2 pre=owned post=owned
-proof 79 rule=func_region_effect func=5 slot=0 pre=owned post=owned
-proof 80 rule=func_region_effect func=5 slot=1 pre=owned post=owned
-proof 81 rule=func_region_effect func=5 slot=2 pre=owned post=owned
-proof 82 rule=func_region_effect func=6 slot=0 pre=owned post=owned
-proof 83 rule=func_region_effect func=6 slot=1 pre=owned post=owned
-proof 84 rule=func_region_effect func=6 slot=2 pre=owned post=owned
-proof 85 rule=func_region_effect func=7 slot=0 pre=owned post=owned
-proof 86 rule=func_region_effect func=7 slot=1 pre=owned post=owned
-proof 87 rule=func_region_effect func=7 slot=2 pre=owned post=owned
-proof 88 rule=func_region_effect func=8 slot=0 pre=owned post=owned
-proof 89 rule=func_region_effect func=8 slot=1 pre=owned post=owned
-proof 90 rule=func_region_effect func=8 slot=2 pre=owned post=owned
-proof 91 rule=func_region_effect func=9 slot=0 pre=owned post=owned
-proof 92 rule=func_region_effect func=9 slot=1 pre=owned post=owned
-proof 93 rule=func_region_effect func=9 slot=2 pre=owned post=owned
-proof 94 rule=func_region_effect func=10 slot=0 pre=owned post=owned
-proof 95 rule=func_region_effect func=10 slot=1 pre=owned post=owned
-proof 96 rule=func_region_effect func=10 slot=2 pre=owned post=owned
-proof 97 rule=func_region_effect func=11 slot=0 pre=owned post=owned
-proof 98 rule=func_region_effect func=11 slot=1 pre=owned post=owned
-proof 99 rule=func_region_effect func=11 slot=2 pre=owned post=owned
-proof 100 rule=func_region_effect func=12 slot=0 pre=owned post=owned
-proof 101 rule=func_region_effect func=12 slot=1 pre=owned post=owned
-proof 102 rule=func_region_effect func=12 slot=2 pre=owned post=owned
-proof 103 rule=func_region_effect func=13 slot=0 pre=owned post=owned
-proof 104 rule=func_region_effect func=13 slot=1 pre=owned post=owned
-proof 105 rule=func_region_effect func=13 slot=2 pre=owned post=owned
-proof 106 rule=func_region_effect func=14 slot=0 pre=owned post=owned
-proof 107 rule=func_region_effect func=14 slot=1 pre=owned post=owned
-proof 108 rule=func_region_effect func=14 slot=2 pre=owned post=owned
-proof 109 rule=func_region_effect func=15 slot=0 pre=owned post=owned
-proof 110 rule=func_region_effect func=15 slot=1 pre=owned post=owned
-proof 111 rule=func_region_effect func=15 slot=2 pre=owned post=owned
-proof 112 rule=func_region_effect func=16 slot=0 pre=owned post=owned
-proof 113 rule=func_region_effect func=16 slot=1 pre=owned post=owned
-proof 114 rule=func_region_effect func=16 slot=2 pre=owned post=owned
-proof 115 rule=func_region_effect func=17 slot=0 pre=owned post=owned
-proof 116 rule=func_region_effect func=17 slot=1 pre=owned post=owned
-proof 117 rule=func_region_effect func=17 slot=2 pre=owned post=owned
-proof 118 rule=func_region_effect func=18 slot=0 pre=owned post=owned
-proof 119 rule=func_region_effect func=18 slot=1 pre=owned post=owned
-proof 120 rule=func_region_effect func=18 slot=2 pre=owned post=owned
-proof 121 rule=func_region_effect func=19 slot=0 pre=owned post=owned
-proof 122 rule=func_region_effect func=19 slot=1 pre=owned post=owned
-proof 123 rule=func_region_effect func=19 slot=2 pre=owned post=owned
-proof 124 rule=func_region_effect func=20 slot=0 pre=owned post=owned
-proof 125 rule=func_region_effect func=20 slot=1 pre=owned post=owned
-proof 126 rule=func_region_effect func=20 slot=2 pre=owned post=owned
-proof 127 rule=func_region_effect func=21 slot=0 pre=owned post=owned
-proof 128 rule=func_region_effect func=21 slot=1 pre=owned post=owned
-proof 129 rule=func_region_effect func=21 slot=2 pre=owned post=owned
-proof 130 rule=func_region_effect func=22 slot=0 pre=owned post=owned
-proof 131 rule=func_region_effect func=22 slot=1 pre=owned post=owned
-proof 132 rule=func_region_effect func=22 slot=2 pre=owned post=owned
-proof 133 rule=func_region_effect func=23 slot=0 pre=owned post=owned
-proof 134 rule=func_region_effect func=23 slot=1 pre=owned post=owned
-proof 135 rule=func_region_effect func=23 slot=2 pre=owned post=owned
-proof 136 rule=func_region_effect func=24 slot=0 pre=owned post=owned
-proof 137 rule=func_region_effect func=24 slot=1 pre=owned post=owned
-proof 138 rule=func_region_effect func=24 slot=2 pre=owned post=owned
-proof 139 rule=func_region_effect func=25 slot=0 pre=owned post=owned
-proof 140 rule=func_region_effect func=25 slot=1 pre=owned post=owned
-proof 141 rule=func_region_effect func=25 slot=2 pre=owned post=owned
-proof 142 rule=func_region_effect func=26 slot=0 pre=owned post=owned
-proof 143 rule=func_region_effect func=26 slot=1 pre=owned post=owned
-proof 144 rule=func_region_effect func=26 slot=2 pre=owned post=owned
-proof 145 rule=func_region_effect func=27 slot=0 pre=owned post=owned
-proof 146 rule=func_region_effect func=27 slot=1 pre=owned post=owned
-proof 147 rule=func_region_effect func=27 slot=2 pre=owned post=owned
-proof 148 rule=func_region_effect func=28 slot=0 pre=owned post=owned
-proof 149 rule=func_region_effect func=28 slot=1 pre=owned post=owned
-proof 150 rule=func_region_effect func=28 slot=2 pre=owned post=owned
-proof 151 rule=func_region_effect func=29 slot=0 pre=owned post=owned
-proof 152 rule=func_region_effect func=29 slot=1 pre=owned post=owned
-proof 153 rule=func_region_effect func=29 slot=2 pre=owned post=owned
-proof 154 rule=func_region_effect func=30 slot=0 pre=owned post=owned
-proof 155 rule=func_region_effect func=30 slot=1 pre=owned post=owned
-proof 156 rule=func_region_effect func=30 slot=2 pre=owned post=owned
-proof 157 rule=func_region_effect func=31 slot=0 pre=owned post=owned
-proof 158 rule=func_region_effect func=31 slot=1 pre=owned post=owned
-proof 159 rule=func_region_effect func=31 slot=2 pre=owned post=owned
-proof 160 rule=func_region_effect func=32 slot=0 pre=owned post=owned
-proof 161 rule=func_region_effect func=32 slot=1 pre=owned post=owned
-proof 162 rule=func_region_effect func=32 slot=2 pre=owned post=owned
-proof 163 rule=func_region_effect func=33 slot=0 pre=owned post=owned
-proof 164 rule=func_region_effect func=33 slot=1 pre=owned post=owned
-proof 165 rule=func_region_effect func=33 slot=2 pre=owned post=owned
-proof 166 rule=func_region_effect func=34 slot=0 pre=owned post=owned
-proof 167 rule=func_region_effect func=34 slot=1 pre=owned post=owned
-proof 168 rule=func_region_effect func=34 slot=2 pre=owned post=owned
-proof 169 rule=func_region_effect func=35 slot=0 pre=owned post=owned
-proof 170 rule=func_region_effect func=35 slot=1 pre=owned post=owned
-proof 171 rule=func_region_effect func=35 slot=2 pre=owned post=owned
-proof 172 rule=func_region_effect func=36 slot=0 pre=owned post=owned
-proof 173 rule=func_region_effect func=36 slot=1 pre=owned post=owned
-proof 174 rule=func_region_effect func=36 slot=2 pre=owned post=owned
-proof 175 rule=func_region_effect func=37 slot=0 pre=owned post=owned
-proof 176 rule=func_region_effect func=37 slot=1 pre=owned post=owned
-proof 177 rule=func_region_effect func=37 slot=2 pre=owned post=owned
-proof 178 rule=func_region_effect func=38 slot=0 pre=owned post=owned
-proof 179 rule=func_region_effect func=38 slot=1 pre=owned post=owned
-proof 180 rule=func_region_effect func=38 slot=2 pre=owned post=owned
-proof 181 rule=func_region_effect func=39 slot=0 pre=owned post=owned
-proof 182 rule=func_region_effect func=39 slot=1 pre=owned post=owned
-proof 183 rule=func_region_effect func=39 slot=2 pre=owned post=owned
-proof 184 rule=func_region_effect func=40 slot=0 pre=owned post=owned
-proof 185 rule=func_region_effect func=40 slot=1 pre=owned post=owned
-proof 186 rule=func_region_effect func=40 slot=2 pre=owned post=owned
-proof 187 rule=func_region_effect func=41 slot=0 pre=owned post=owned
-proof 188 rule=func_region_effect func=41 slot=1 pre=owned post=owned
-proof 189 rule=func_region_effect func=41 slot=2 pre=owned post=owned
-proof 190 rule=func_region_effect func=42 slot=0 pre=owned post=owned
-proof 191 rule=func_region_effect func=42 slot=1 pre=owned post=owned
-proof 192 rule=func_region_effect func=42 slot=2 pre=owned post=owned
-proof 193 rule=func_region_effect func=43 slot=0 pre=owned post=owned
-proof 194 rule=func_region_effect func=43 slot=1 pre=owned post=owned
-proof 195 rule=func_region_effect func=43 slot=2 pre=owned post=owned
-proof 196 rule=func_region_effect func=44 slot=0 pre=owned post=owned
-proof 197 rule=func_region_effect func=44 slot=1 pre=owned post=owned
-proof 198 rule=func_region_effect func=44 slot=2 pre=owned post=owned
-proof 199 rule=func_region_effect func=45 slot=0 pre=owned post=owned
-proof 200 rule=func_region_effect func=45 slot=1 pre=owned post=owned
-proof 201 rule=func_region_effect func=45 slot=2 pre=owned post=owned
-proof 202 rule=func_region_effect func=46 slot=0 pre=owned post=owned
-proof 203 rule=func_region_effect func=46 slot=1 pre=owned post=owned
-proof 204 rule=func_region_effect func=46 slot=2 pre=owned post=owned
-proof 205 rule=func_region_effect func=47 slot=0 pre=owned post=owned
-proof 206 rule=func_region_effect func=47 slot=1 pre=owned post=owned
-proof 207 rule=func_region_effect func=47 slot=2 pre=owned post=owned
-proof 208 rule=func_region_effect func=48 slot=0 pre=owned post=owned
-proof 209 rule=func_region_effect func=48 slot=1 pre=owned post=owned
-proof 210 rule=func_region_effect func=48 slot=2 pre=owned post=owned
-proof 211 rule=func_region_effect func=49 slot=0 pre=owned post=owned
-proof 212 rule=func_region_effect func=49 slot=1 pre=owned post=owned
-proof 213 rule=func_region_effect func=49 slot=2 pre=owned post=owned
-proof 214 rule=func_region_effect func=50 slot=0 pre=owned post=owned
-proof 215 rule=func_region_effect func=50 slot=1 pre=owned post=owned
-proof 216 rule=func_region_effect func=50 slot=2 pre=owned post=owned
-proof 217 rule=func_region_effect func=51 slot=0 pre=owned post=owned
-proof 218 rule=func_region_effect func=51 slot=1 pre=owned post=owned
-proof 219 rule=func_region_effect func=51 slot=2 pre=owned post=owned
-proof 220 rule=func_region_effect func=52 slot=0 pre=owned post=owned
-proof 221 rule=func_region_effect func=52 slot=1 pre=owned post=owned
-proof 222 rule=func_region_effect func=52 slot=2 pre=owned post=owned
-proof 223 rule=func_region_effect func=53 slot=0 pre=owned post=owned
-proof 224 rule=func_region_effect func=53 slot=1 pre=owned post=owned
-proof 225 rule=func_region_effect func=53 slot=2 pre=owned post=owned
-proof 226 rule=func_region_effect func=54 slot=0 pre=owned post=owned
-proof 227 rule=func_region_effect func=54 slot=1 pre=owned post=owned
-proof 228 rule=func_region_effect func=54 slot=2 pre=owned post=owned
-proof 229 rule=func_region_effect func=55 slot=0 pre=owned post=owned
-proof 230 rule=func_region_effect func=55 slot=1 pre=owned post=owned
-proof 231 rule=func_region_effect func=55 slot=2 pre=owned post=owned
-proof 232 rule=func_region_effect func=56 slot=0 pre=owned post=owned
-proof 233 rule=func_region_effect func=56 slot=1 pre=owned post=owned
-proof 234 rule=func_region_effect func=56 slot=2 pre=owned post=owned
-proof 235 rule=func_region_effect func=57 slot=0 pre=owned post=owned
-proof 236 rule=func_region_effect func=57 slot=1 pre=owned post=owned
-proof 237 rule=func_region_effect func=57 slot=2 pre=owned post=owned
-proof 238 rule=func_region_effect func=58 slot=0 pre=owned post=owned
-proof 239 rule=func_region_effect func=58 slot=1 pre=owned post=owned
-proof 240 rule=func_region_effect func=58 slot=2 pre=owned post=owned
+proof 62 rule=func_sig target=57 lo=0 hi=0 witness=i64
+proof 63 rule=func_sig target=58 lo=0 hi=0 witness=i64
+proof 64 rule=func_sig target=59 lo=4 hi=i64,i64,i64,i64 witness=i64
+proof 65 rule=func_sig target=60 lo=4 hi=i64,i64,i64,i64 witness=i64
+proof 66 rule=func_region_effect func=0 slot=0 pre=owned post=owned
+proof 67 rule=func_region_effect func=0 slot=1 pre=owned post=owned
+proof 68 rule=func_region_effect func=0 slot=2 pre=owned post=owned
+proof 69 rule=func_region_effect func=1 slot=0 pre=owned post=owned
+proof 70 rule=func_region_effect func=1 slot=1 pre=owned post=owned
+proof 71 rule=func_region_effect func=1 slot=2 pre=owned post=owned
+proof 72 rule=func_region_effect func=2 slot=0 pre=owned post=owned
+proof 73 rule=func_region_effect func=2 slot=1 pre=owned post=owned
+proof 74 rule=func_region_effect func=2 slot=2 pre=owned post=owned
+proof 75 rule=func_region_effect func=3 slot=0 pre=owned post=owned
+proof 76 rule=func_region_effect func=3 slot=1 pre=owned post=owned
+proof 77 rule=func_region_effect func=3 slot=2 pre=owned post=owned
+proof 78 rule=func_region_effect func=4 slot=0 pre=owned post=owned
+proof 79 rule=func_region_effect func=4 slot=1 pre=owned post=owned
+proof 80 rule=func_region_effect func=4 slot=2 pre=owned post=owned
+proof 81 rule=func_region_effect func=5 slot=0 pre=owned post=owned
+proof 82 rule=func_region_effect func=5 slot=1 pre=owned post=owned
+proof 83 rule=func_region_effect func=5 slot=2 pre=owned post=owned
+proof 84 rule=func_region_effect func=6 slot=0 pre=owned post=owned
+proof 85 rule=func_region_effect func=6 slot=1 pre=owned post=owned
+proof 86 rule=func_region_effect func=6 slot=2 pre=owned post=owned
+proof 87 rule=func_region_effect func=7 slot=0 pre=owned post=owned
+proof 88 rule=func_region_effect func=7 slot=1 pre=owned post=owned
+proof 89 rule=func_region_effect func=7 slot=2 pre=owned post=owned
+proof 90 rule=func_region_effect func=8 slot=0 pre=owned post=owned
+proof 91 rule=func_region_effect func=8 slot=1 pre=owned post=owned
+proof 92 rule=func_region_effect func=8 slot=2 pre=owned post=owned
+proof 93 rule=func_region_effect func=9 slot=0 pre=owned post=owned
+proof 94 rule=func_region_effect func=9 slot=1 pre=owned post=owned
+proof 95 rule=func_region_effect func=9 slot=2 pre=owned post=owned
+proof 96 rule=func_region_effect func=10 slot=0 pre=owned post=owned
+proof 97 rule=func_region_effect func=10 slot=1 pre=owned post=owned
+proof 98 rule=func_region_effect func=10 slot=2 pre=owned post=owned
+proof 99 rule=func_region_effect func=11 slot=0 pre=owned post=owned
+proof 100 rule=func_region_effect func=11 slot=1 pre=owned post=owned
+proof 101 rule=func_region_effect func=11 slot=2 pre=owned post=owned
+proof 102 rule=func_region_effect func=12 slot=0 pre=owned post=owned
+proof 103 rule=func_region_effect func=12 slot=1 pre=owned post=owned
+proof 104 rule=func_region_effect func=12 slot=2 pre=owned post=owned
+proof 105 rule=func_region_effect func=13 slot=0 pre=owned post=owned
+proof 106 rule=func_region_effect func=13 slot=1 pre=owned post=owned
+proof 107 rule=func_region_effect func=13 slot=2 pre=owned post=owned
+proof 108 rule=func_region_effect func=14 slot=0 pre=owned post=owned
+proof 109 rule=func_region_effect func=14 slot=1 pre=owned post=owned
+proof 110 rule=func_region_effect func=14 slot=2 pre=owned post=owned
+proof 111 rule=func_region_effect func=15 slot=0 pre=owned post=owned
+proof 112 rule=func_region_effect func=15 slot=1 pre=owned post=owned
+proof 113 rule=func_region_effect func=15 slot=2 pre=owned post=owned
+proof 114 rule=func_region_effect func=16 slot=0 pre=owned post=owned
+proof 115 rule=func_region_effect func=16 slot=1 pre=owned post=owned
+proof 116 rule=func_region_effect func=16 slot=2 pre=owned post=owned
+proof 117 rule=func_region_effect func=17 slot=0 pre=owned post=owned
+proof 118 rule=func_region_effect func=17 slot=1 pre=owned post=owned
+proof 119 rule=func_region_effect func=17 slot=2 pre=owned post=owned
+proof 120 rule=func_region_effect func=18 slot=0 pre=owned post=owned
+proof 121 rule=func_region_effect func=18 slot=1 pre=owned post=owned
+proof 122 rule=func_region_effect func=18 slot=2 pre=owned post=owned
+proof 123 rule=func_region_effect func=19 slot=0 pre=owned post=owned
+proof 124 rule=func_region_effect func=19 slot=1 pre=owned post=owned
+proof 125 rule=func_region_effect func=19 slot=2 pre=owned post=owned
+proof 126 rule=func_region_effect func=20 slot=0 pre=owned post=owned
+proof 127 rule=func_region_effect func=20 slot=1 pre=owned post=owned
+proof 128 rule=func_region_effect func=20 slot=2 pre=owned post=owned
+proof 129 rule=func_region_effect func=21 slot=0 pre=owned post=owned
+proof 130 rule=func_region_effect func=21 slot=1 pre=owned post=owned
+proof 131 rule=func_region_effect func=21 slot=2 pre=owned post=owned
+proof 132 rule=func_region_effect func=22 slot=0 pre=owned post=owned
+proof 133 rule=func_region_effect func=22 slot=1 pre=owned post=owned
+proof 134 rule=func_region_effect func=22 slot=2 pre=owned post=owned
+proof 135 rule=func_region_effect func=23 slot=0 pre=owned post=owned
+proof 136 rule=func_region_effect func=23 slot=1 pre=owned post=owned
+proof 137 rule=func_region_effect func=23 slot=2 pre=owned post=owned
+proof 138 rule=func_region_effect func=24 slot=0 pre=owned post=owned
+proof 139 rule=func_region_effect func=24 slot=1 pre=owned post=owned
+proof 140 rule=func_region_effect func=24 slot=2 pre=owned post=owned
+proof 141 rule=func_region_effect func=25 slot=0 pre=owned post=owned
+proof 142 rule=func_region_effect func=25 slot=1 pre=owned post=owned
+proof 143 rule=func_region_effect func=25 slot=2 pre=owned post=owned
+proof 144 rule=func_region_effect func=26 slot=0 pre=owned post=owned
+proof 145 rule=func_region_effect func=26 slot=1 pre=owned post=owned
+proof 146 rule=func_region_effect func=26 slot=2 pre=owned post=owned
+proof 147 rule=func_region_effect func=27 slot=0 pre=owned post=owned
+proof 148 rule=func_region_effect func=27 slot=1 pre=owned post=owned
+proof 149 rule=func_region_effect func=27 slot=2 pre=owned post=owned
+proof 150 rule=func_region_effect func=28 slot=0 pre=owned post=owned
+proof 151 rule=func_region_effect func=28 slot=1 pre=owned post=owned
+proof 152 rule=func_region_effect func=28 slot=2 pre=owned post=owned
+proof 153 rule=func_region_effect func=29 slot=0 pre=owned post=owned
+proof 154 rule=func_region_effect func=29 slot=1 pre=owned post=owned
+proof 155 rule=func_region_effect func=29 slot=2 pre=owned post=owned
+proof 156 rule=func_region_effect func=30 slot=0 pre=owned post=owned
+proof 157 rule=func_region_effect func=30 slot=1 pre=owned post=owned
+proof 158 rule=func_region_effect func=30 slot=2 pre=owned post=owned
+proof 159 rule=func_region_effect func=31 slot=0 pre=owned post=owned
+proof 160 rule=func_region_effect func=31 slot=1 pre=owned post=owned
+proof 161 rule=func_region_effect func=31 slot=2 pre=owned post=owned
+proof 162 rule=func_region_effect func=32 slot=0 pre=owned post=owned
+proof 163 rule=func_region_effect func=32 slot=1 pre=owned post=owned
+proof 164 rule=func_region_effect func=32 slot=2 pre=owned post=owned
+proof 165 rule=func_region_effect func=33 slot=0 pre=owned post=owned
+proof 166 rule=func_region_effect func=33 slot=1 pre=owned post=owned
+proof 167 rule=func_region_effect func=33 slot=2 pre=owned post=owned
+proof 168 rule=func_region_effect func=34 slot=0 pre=owned post=owned
+proof 169 rule=func_region_effect func=34 slot=1 pre=owned post=owned
+proof 170 rule=func_region_effect func=34 slot=2 pre=owned post=owned
+proof 171 rule=func_region_effect func=35 slot=0 pre=owned post=owned
+proof 172 rule=func_region_effect func=35 slot=1 pre=owned post=owned
+proof 173 rule=func_region_effect func=35 slot=2 pre=owned post=owned
+proof 174 rule=func_region_effect func=36 slot=0 pre=owned post=owned
+proof 175 rule=func_region_effect func=36 slot=1 pre=owned post=owned
+proof 176 rule=func_region_effect func=36 slot=2 pre=owned post=owned
+proof 177 rule=func_region_effect func=37 slot=0 pre=owned post=owned
+proof 178 rule=func_region_effect func=37 slot=1 pre=owned post=owned
+proof 179 rule=func_region_effect func=37 slot=2 pre=owned post=owned
+proof 180 rule=func_region_effect func=38 slot=0 pre=owned post=owned
+proof 181 rule=func_region_effect func=38 slot=1 pre=owned post=owned
+proof 182 rule=func_region_effect func=38 slot=2 pre=owned post=owned
+proof 183 rule=func_region_effect func=39 slot=0 pre=owned post=owned
+proof 184 rule=func_region_effect func=39 slot=1 pre=owned post=owned
+proof 185 rule=func_region_effect func=39 slot=2 pre=owned post=owned
+proof 186 rule=func_region_effect func=40 slot=0 pre=owned post=owned
+proof 187 rule=func_region_effect func=40 slot=1 pre=owned post=owned
+proof 188 rule=func_region_effect func=40 slot=2 pre=owned post=owned
+proof 189 rule=func_region_effect func=41 slot=0 pre=owned post=owned
+proof 190 rule=func_region_effect func=41 slot=1 pre=owned post=owned
+proof 191 rule=func_region_effect func=41 slot=2 pre=owned post=owned
+proof 192 rule=func_region_effect func=42 slot=0 pre=owned post=owned
+proof 193 rule=func_region_effect func=42 slot=1 pre=owned post=owned
+proof 194 rule=func_region_effect func=42 slot=2 pre=owned post=owned
+proof 195 rule=func_region_effect func=43 slot=0 pre=owned post=owned
+proof 196 rule=func_region_effect func=43 slot=1 pre=owned post=owned
+proof 197 rule=func_region_effect func=43 slot=2 pre=owned post=owned
+proof 198 rule=func_region_effect func=44 slot=0 pre=owned post=owned
+proof 199 rule=func_region_effect func=44 slot=1 pre=owned post=owned
+proof 200 rule=func_region_effect func=44 slot=2 pre=owned post=owned
+proof 201 rule=func_region_effect func=45 slot=0 pre=owned post=owned
+proof 202 rule=func_region_effect func=45 slot=1 pre=owned post=owned
+proof 203 rule=func_region_effect func=45 slot=2 pre=owned post=owned
+proof 204 rule=func_region_effect func=46 slot=0 pre=owned post=owned
+proof 205 rule=func_region_effect func=46 slot=1 pre=owned post=owned
+proof 206 rule=func_region_effect func=46 slot=2 pre=owned post=owned
+proof 207 rule=func_region_effect func=47 slot=0 pre=owned post=owned
+proof 208 rule=func_region_effect func=47 slot=1 pre=owned post=owned
+proof 209 rule=func_region_effect func=47 slot=2 pre=owned post=owned
+proof 210 rule=func_region_effect func=48 slot=0 pre=owned post=owned
+proof 211 rule=func_region_effect func=48 slot=1 pre=owned post=owned
+proof 212 rule=func_region_effect func=48 slot=2 pre=owned post=owned
+proof 213 rule=func_region_effect func=49 slot=0 pre=owned post=owned
+proof 214 rule=func_region_effect func=49 slot=1 pre=owned post=owned
+proof 215 rule=func_region_effect func=49 slot=2 pre=owned post=owned
+proof 216 rule=func_region_effect func=50 slot=0 pre=owned post=owned
+proof 217 rule=func_region_effect func=50 slot=1 pre=owned post=owned
+proof 218 rule=func_region_effect func=50 slot=2 pre=owned post=owned
+proof 219 rule=func_region_effect func=51 slot=0 pre=owned post=owned
+proof 220 rule=func_region_effect func=51 slot=1 pre=owned post=owned
+proof 221 rule=func_region_effect func=51 slot=2 pre=owned post=owned
+proof 222 rule=func_region_effect func=52 slot=0 pre=owned post=owned
+proof 223 rule=func_region_effect func=52 slot=1 pre=owned post=owned
+proof 224 rule=func_region_effect func=52 slot=2 pre=owned post=owned
+proof 225 rule=func_region_effect func=53 slot=0 pre=owned post=owned
+proof 226 rule=func_region_effect func=53 slot=1 pre=owned post=owned
+proof 227 rule=func_region_effect func=53 slot=2 pre=owned post=owned
+proof 228 rule=func_region_effect func=54 slot=0 pre=owned post=owned
+proof 229 rule=func_region_effect func=54 slot=1 pre=owned post=owned
+proof 230 rule=func_region_effect func=54 slot=2 pre=owned post=owned
+proof 231 rule=func_region_effect func=55 slot=0 pre=owned post=owned
+proof 232 rule=func_region_effect func=55 slot=1 pre=owned post=owned
+proof 233 rule=func_region_effect func=55 slot=2 pre=owned post=owned
+proof 234 rule=func_region_effect func=56 slot=0 pre=owned post=owned
+proof 235 rule=func_region_effect func=56 slot=1 pre=owned post=owned
+proof 236 rule=func_region_effect func=56 slot=2 pre=owned post=owned
+proof 237 rule=func_region_effect func=57 slot=0 pre=owned post=owned
+proof 238 rule=func_region_effect func=57 slot=1 pre=owned post=owned
+proof 239 rule=func_region_effect func=57 slot=2 pre=owned post=owned
+proof 240 rule=func_region_effect func=58 slot=0 pre=owned post=owned
+proof 241 rule=func_region_effect func=58 slot=1 pre=owned post=owned
+proof 242 rule=func_region_effect func=58 slot=2 pre=owned post=owned
+proof 243 rule=func_region_effect func=59 slot=0 pre=owned post=owned
+proof 244 rule=func_region_effect func=59 slot=1 pre=owned post=owned
+proof 245 rule=func_region_effect func=59 slot=2 pre=owned post=owned
+proof 246 rule=func_region_effect func=60 slot=0 pre=owned post=owned
+proof 247 rule=func_region_effect func=60 slot=1 pre=owned post=owned
+proof 248 rule=func_region_effect func=60 slot=2 pre=owned post=owned
 
 # func 15: sp_off
 $fn_15 = Func 15
@@ -982,116 +991,140 @@ End
 Return 0
 End 0
 
-# func 46: auth_kdf_test
+# func 46: g_ok
 $fn_46 = Func 46
+local %g_0 = 0
+$f46_1 = CmpEq %g_0 3
+$f46_2 = CmpEq %g_0 4
+$f46_3 = MaskOr $f46_1 $f46_2
+$f46_4 = CmpEq %g_0 7
+$f46_5 = MaskOr $f46_3 $f46_4
+If $f46_5
+Return 1
+End
+Return 0
+End 0
+
+# func 47: dh_g_ok
+$fn_47 = Func 47
+local %g_0 = 0
+local %z_1 = 1
+local %z2_2 = 2
+local %z3_3 = 3
+$f47_1 = Call 46(%g_0)
+Return $f47_1
+End 0
+
+# func 48: auth_kdf_test
+$fn_48 = Func 48
 local %nn_off_0 = 0
 local %sn_off_1 = 1
 local %out_2 = 2
 local %z_3 = 3
 local %r_4_0 = 4
-$f46_1 = Call 28(20512, %nn_off_0, 32)
-$f46_2 = Call 28(20496, %sn_off_1, 16)
-$f46_3 = Call 47()
-%r_4_0 = $f46_3
-$f46_4 = CmpLt %r_4_0 0
-If $f46_4
+$f48_1 = Call 28(20512, %nn_off_0, 32)
+$f48_2 = Call 28(20496, %sn_off_1, 16)
+$f48_3 = Call 49()
+%r_4_0 = $f48_3
+$f48_4 = CmpLt %r_4_0 0
+If $f48_4
 Return %r_4_0
 End
-$f46_5 = Call 28(%out_2, 21280, 32)
-$f46_6 = Add %out_2 32
-$f46_7 = Call 28($f46_6, 21312, 32)
+$f48_5 = Call 28(%out_2, 21280, 32)
+$f48_6 = Add %out_2 32
+$f48_7 = Call 28($f48_6, 21312, 32)
 Return 64
 End 0
 
-# func 47: kdf
-$fn_47 = Func 47
+# func 49: kdf
+$fn_49 = Func 49
 local %r_0_0 = 0
-$f47_1 = Call 28(30720, 20512, 32)
-$f47_2 = Call 28(30752, 20496, 16)
-$f47_3 = Call 0(30720, 48, 21760, 0)
-%r_0_0 = $f47_3
-$f47_4 = CmpLt %r_0_0 0
-If $f47_4
+$f49_1 = Call 28(30720, 20512, 32)
+$f49_2 = Call 28(30752, 20496, 16)
+$f49_3 = Call 0(30720, 48, 21760, 0)
+%r_0_0 = $f49_3
+$f49_4 = CmpLt %r_0_0 0
+If $f49_4
 Return %r_0_0
 End
-$f47_5 = Call 28(30720, 20496, 16)
-$f47_6 = Call 28(30736, 20512, 32)
-$f47_7 = Call 0(30720, 48, 21792, 0)
-%r_0_0 = $f47_7
-$f47_8 = CmpLt %r_0_0 0
-If $f47_8
+$f49_5 = Call 28(30720, 20496, 16)
+$f49_6 = Call 28(30736, 20512, 32)
+$f49_7 = Call 0(30720, 48, 21792, 0)
+%r_0_0 = $f49_7
+$f49_8 = CmpLt %r_0_0 0
+If $f49_8
 Return %r_0_0
 End
-$f47_9 = Call 28(30720, 20512, 32)
-$f47_10 = Call 28(30752, 20512, 32)
-$f47_11 = Call 0(30720, 64, 21824, 0)
-%r_0_0 = $f47_11
-$f47_12 = CmpLt %r_0_0 0
-If $f47_12
+$f49_9 = Call 28(30720, 20512, 32)
+$f49_10 = Call 28(30752, 20512, 32)
+$f49_11 = Call 0(30720, 64, 21824, 0)
+%r_0_0 = $f49_11
+$f49_12 = CmpLt %r_0_0 0
+If $f49_12
 Return %r_0_0
 End
-$f47_13 = Call 28(21280, 21760, 20)
-$f47_14 = Call 28(21300, 21792, 12)
-$f47_15 = Call 28(21312, 21804, 8)
-$f47_16 = Call 28(21320, 21824, 20)
-$f47_17 = Call 28(21340, 20512, 4)
+$f49_13 = Call 28(21280, 21760, 20)
+$f49_14 = Call 28(21300, 21792, 12)
+$f49_15 = Call 28(21312, 21804, 8)
+$f49_16 = Call 28(21320, 21824, 20)
+$f49_17 = Call 28(21340, 20512, 4)
 Return 0
 End 0
 
-# func 48: send_plain
-$fn_48 = Func 48
+# func 50: send_plain
+$fn_50 = Func 50
 local %blen_0 = 0
-$f48_1 = Call 30(24576, 8)
-$f48_2 = Call 12()
-$f48_3 = Call 26(24584, $f48_2)
-$f48_4 = Call 25(24592, %blen_0)
-$f48_5 = Call 28(24596, 30720, %blen_0)
-$f48_6 = Add 20 %blen_0
-$f48_7 = Call 10(24576, $f48_6, 20000, 0)
-Return $f48_7
+$f50_1 = Call 30(24576, 8)
+$f50_2 = Call 12()
+$f50_3 = Call 26(24584, $f50_2)
+$f50_4 = Call 25(24592, %blen_0)
+$f50_5 = Call 28(24596, 30720, %blen_0)
+$f50_6 = Add 20 %blen_0
+$f50_7 = Call 10(24576, $f50_6, 20000, 0)
+Return $f50_7
 End 0
 
-# func 49: recv_plain
-$fn_49 = Func 49
+# func 51: recv_plain
+$fn_51 = Func 51
 local %n_0_0 = 0
 local %l_1_1 = 1
-$f49_1 = Call 11(26624, 4096, 20000, 0)
-%n_0_0 = $f49_1
-$f49_2 = CmpLt %n_0_0 0
-If $f49_2
+$f51_1 = Call 11(26624, 4096, 20000, 0)
+%n_0_0 = $f51_1
+$f51_2 = CmpLt %n_0_0 0
+If $f51_2
 Return %n_0_0
 End
-$f49_3 = CmpLt %n_0_0 24
-If $f49_3
+$f51_3 = CmpLt %n_0_0 24
+If $f51_3
 Return -8
 End
-$f49_4 = Call 21(26624)
-$f49_6 = CmpEq $f49_4 0
-$f49_5 = MaskNot $f49_6
-If $f49_5
+$f51_4 = Call 21(26624)
+$f51_6 = CmpEq $f51_4 0
+$f51_5 = MaskNot $f51_6
+If $f51_5
 Return -8
 End
-$f49_7 = Call 20(26640)
-%l_1_1 = $f49_7
-$f49_8 = CmpLt %l_1_1 4
-$f49_9 = Sub %n_0_0 20
-$f49_11 = CmpEq %l_1_1 $f49_9
-$f49_10 = MaskNot $f49_11
-$f49_12 = MaskOr $f49_8 $f49_10
-If $f49_12
+$f51_7 = Call 20(26640)
+%l_1_1 = $f51_7
+$f51_8 = CmpLt %l_1_1 4
+$f51_9 = Sub %n_0_0 20
+$f51_11 = CmpEq %l_1_1 $f51_9
+$f51_10 = MaskNot $f51_11
+$f51_12 = MaskOr $f51_8 $f51_10
+If $f51_12
 Return -8
 End
-$f49_13 = Call 21(26632)
-$f49_14 = BitAnd $f49_13 1
-$f49_15 = CmpEq $f49_14 0
-If $f49_15
+$f51_13 = Call 21(26632)
+$f51_14 = BitAnd $f51_13 1
+$f51_15 = CmpEq $f51_14 0
+If $f51_15
 Return -8
 End
 Return %l_1_1
 End 0
 
-# func 50: be_skip
-$fn_50 = Func 50
+# func 52: be_skip
+$fn_52 = Func 52
 local %off_0 = 0
 local %len_1 = 1
 local %i_2_0 = 2
@@ -1100,20 +1133,20 @@ local %t_3_1 = 3
 Block
 Loop proof=0
 %t_3_1 = 0
-$f50_1 = Sub %len_1 1
-$f50_2 = CmpLt %i_2_0 $f50_1
-If $f50_2
-$f50_3 = Add %off_0 %i_2_0
-$f50_4 = RegionLoad u8x1 0 $f50_3
-$f50_5 = Cast $f50_4
-$f50_6 = CmpEq $f50_5 0
-If $f50_6
+$f52_1 = Sub %len_1 1
+$f52_2 = CmpLt %i_2_0 $f52_1
+If $f52_2
+$f52_3 = Add %off_0 %i_2_0
+$f52_4 = RegionLoad u8x1 0 $f52_3
+$f52_5 = Cast $f52_4
+$f52_6 = CmpEq $f52_5 0
+If $f52_6
 %t_3_1 = 1
 End
 End
-$f50_7 = CmpEq %t_3_1 1
-$f50_8 = MaskNot $f50_7
-BrIf $f50_8 1
+$f52_7 = CmpEq %t_3_1 1
+$f52_8 = MaskNot $f52_7
+BrIf $f52_8 1
 Block
 %i_2_0 = Add %i_2_0 1
 End
@@ -1123,78 +1156,78 @@ End
 Return %i_2_0
 End 0
 
-# func 51: dh_range_ok
-$fn_51 = Func 51
+# func 53: dh_range_ok
+$fn_53 = Func 53
 local %x_off_0 = 0
 local %i_1_0 = 1
 local %nz_2_1 = 2
 local %r_3_2 = 3
 local %t_4_3 = 4
-$f51_1 = Call 17(%x_off_0, 256)
-$f51_2 = Call 17(36864, 256)
-$f51_3 = Call 6($f51_1, $f51_2, 0, 0)
-$f51_5 = CmpLt $f51_3 0
-$f51_4 = MaskNot $f51_5
-If $f51_4
+$f53_1 = Call 17(%x_off_0, 256)
+$f53_2 = Call 17(36864, 256)
+$f53_3 = Call 6($f53_1, $f53_2, 0, 0)
+$f53_5 = CmpLt $f53_3 0
+$f53_4 = MaskNot $f53_5
+If $f53_4
 Return 0
 End
 %i_1_0 = 0
 %nz_2_1 = 0
 Block
 Loop proof=0
-$f51_6 = CmpLt %i_1_0 8
-$f51_7 = MaskNot $f51_6
-BrIf $f51_7 1
+$f53_6 = CmpLt %i_1_0 8
+$f53_7 = MaskNot $f53_6
+BrIf $f53_7 1
 Block
-$f51_8 = Add %x_off_0 %i_1_0
-$f51_9 = RegionLoad u8x1 0 $f51_8
-$f51_10 = Cast $f51_9
-%nz_2_1 = BitOr %nz_2_1 $f51_10
+$f53_8 = Add %x_off_0 %i_1_0
+$f53_9 = RegionLoad u8x1 0 $f53_8
+$f53_10 = Cast $f53_9
+%nz_2_1 = BitOr %nz_2_1 $f53_10
 %i_1_0 = Add %i_1_0 1
 End
 Br 0
 End
 End
-$f51_11 = CmpEq %nz_2_1 0
-If $f51_11
+$f53_11 = CmpEq %nz_2_1 0
+If $f53_11
 Return 0
 End
-$f51_12 = Call 17(36864, 256)
-$f51_13 = Call 17(%x_off_0, 256)
-$f51_14 = Call 5($f51_12, $f51_13, 38144, 256)
-%r_3_2 = $f51_14
-$f51_15 = CmpLt %r_3_2 0
-If $f51_15
+$f53_12 = Call 17(36864, 256)
+$f53_13 = Call 17(%x_off_0, 256)
+$f53_14 = Call 5($f53_12, $f53_13, 38144, 256)
+%r_3_2 = $f53_14
+$f53_15 = CmpLt %r_3_2 0
+If $f53_15
 Return 0
 End
 %i_1_0 = 0
 %nz_2_1 = 0
 Block
 Loop proof=0
-$f51_16 = CmpLt %i_1_0 8
-$f51_17 = MaskNot $f51_16
-BrIf $f51_17 1
+$f53_16 = CmpLt %i_1_0 8
+$f53_17 = MaskNot $f53_16
+BrIf $f53_17 1
 Block
-$f51_18 = Add 38144 %i_1_0
-$f51_19 = RegionLoad u8x1 0 $f51_18
-$f51_20 = Cast $f51_19
-%nz_2_1 = BitOr %nz_2_1 $f51_20
+$f53_18 = Add 38144 %i_1_0
+$f53_19 = RegionLoad u8x1 0 $f53_18
+$f53_20 = Cast $f53_19
+%nz_2_1 = BitOr %nz_2_1 $f53_20
 %i_1_0 = Add %i_1_0 1
 End
 Br 0
 End
 End
-$f51_22 = CmpEq %nz_2_1 0
-$f51_21 = MaskNot $f51_22
+$f53_22 = CmpEq %nz_2_1 0
+$f53_21 = MaskNot $f53_22
 %t_4_3 = 0
-If $f51_21
+If $f53_21
 %t_4_3 = 1
 End
 Return %t_4_3
 End 0
 
-# func 52: step1
-$fn_52 = Func 52
+# func 54: step1
+$fn_54 = Func 54
 local %r_0_0 = 0
 local %l_1_1 = 1
 local %end_2_2 = 2
@@ -1205,121 +1238,121 @@ local %vo_6_6 = 6
 local %cnt_7_7 = 7
 local %i_8_8 = 8
 local %sel_9_9 = 9
-$f52_1 = Call 2(20480, 16, 0, 0)
-%r_0_0 = $f52_1
-$f52_2 = CmpLt %r_0_0 0
-If $f52_2
+$f54_1 = Call 2(20480, 16, 0, 0)
+%r_0_0 = $f54_1
+$f54_2 = CmpLt %r_0_0 0
+If $f54_2
 Return %r_0_0
 End
-$f52_3 = Call 25(30720, 3195965169)
-$f52_4 = Call 28(30724, 20480, 16)
-$f52_5 = Call 48(20)
-%r_0_0 = $f52_5
-$f52_6 = CmpLt %r_0_0 0
-If $f52_6
+$f54_3 = Call 25(30720, 3195965169)
+$f54_4 = Call 28(30724, 20480, 16)
+$f54_5 = Call 50(20)
+%r_0_0 = $f54_5
+$f54_6 = CmpLt %r_0_0 0
+If $f54_6
 Return %r_0_0
 End
-$f52_7 = Call 49()
-%l_1_1 = $f52_7
-$f52_8 = CmpLt %l_1_1 0
-If $f52_8
+$f54_7 = Call 51()
+%l_1_1 = $f54_7
+$f54_8 = CmpLt %l_1_1 0
+If $f54_8
 Return %l_1_1
 End
-$f52_9 = Add 26644 %l_1_1
-%end_2_2 = $f52_9
+$f54_9 = Add 26644 %l_1_1
+%end_2_2 = $f54_9
 %t_3_3 = 0
-$f52_10 = CmpLt %l_1_1 56
-If $f52_10
+$f54_10 = CmpLt %l_1_1 56
+If $f54_10
 %t_3_3 = 1
 Else
-$f52_11 = Call 20(26644)
-$f52_13 = CmpEq $f52_11 85337187
-$f52_12 = MaskNot $f52_13
-If $f52_12
+$f54_11 = Call 20(26644)
+$f54_13 = CmpEq $f54_11 85337187
+$f54_12 = MaskNot $f54_13
+If $f54_12
 %t_3_3 = 1
 End
 End
-$f52_14 = CmpEq %t_3_3 1
-If $f52_14
+$f54_14 = CmpEq %t_3_3 1
+If $f54_14
 Return -8
 End
-$f52_15 = Call 31(26648, 20480, 16)
-$f52_16 = CmpEq $f52_15 0
-If $f52_16
+$f54_15 = Call 31(26648, 20480, 16)
+$f54_16 = CmpEq $f54_15 0
+If $f54_16
 Return -15
 End
-$f52_17 = Call 28(20496, 26664, 16)
-$f52_18 = Call 44(26680, %end_2_2)
-%sp_4_4 = $f52_18
-$f52_19 = CmpLt %sp_4_4 0
-If $f52_19
+$f54_17 = Call 28(20496, 26664, 16)
+$f54_18 = Call 44(26680, %end_2_2)
+%sp_4_4 = $f54_18
+$f54_19 = CmpLt %sp_4_4 0
+If $f54_19
 Return -12
 End
-$f52_20 = Call 16(%sp_4_4)
-%pql_5_5 = $f52_20
-$f52_21 = CmpLt %pql_5_5 1
-$f52_22 = CmpGt %pql_5_5 8
-$f52_23 = MaskOr $f52_21 $f52_22
-If $f52_23
+$f54_20 = Call 16(%sp_4_4)
+%pql_5_5 = $f54_20
+$f54_21 = CmpLt %pql_5_5 1
+$f54_22 = CmpGt %pql_5_5 8
+$f54_23 = MaskOr $f54_21 $f54_22
+If $f54_23
 Return -8
 End
-$f52_24 = Call 15(%sp_4_4)
-$f52_25 = Call 28(21504, $f52_24, %pql_5_5)
-$f52_26 = Call 26(21520, %pql_5_5)
-$f52_27 = Call 42(%pql_5_5)
-$f52_28 = Add 26680 $f52_27
-%vo_6_6 = $f52_28
-$f52_29 = Add %vo_6_6 8
-$f52_30 = CmpGt $f52_29 %end_2_2
-If $f52_30
+$f54_24 = Call 15(%sp_4_4)
+$f54_25 = Call 28(21504, $f54_24, %pql_5_5)
+$f54_26 = Call 26(21520, %pql_5_5)
+$f54_27 = Call 42(%pql_5_5)
+$f54_28 = Add 26680 $f54_27
+%vo_6_6 = $f54_28
+$f54_29 = Add %vo_6_6 8
+$f54_30 = CmpGt $f54_29 %end_2_2
+If $f54_30
 Return -12
 End
-$f52_31 = Call 20(%vo_6_6)
-$f52_33 = CmpEq $f52_31 481674261
-$f52_32 = MaskNot $f52_33
-If $f52_32
+$f54_31 = Call 20(%vo_6_6)
+$f54_33 = CmpEq $f54_31 481674261
+$f54_32 = MaskNot $f54_33
+If $f54_32
 Return -8
 End
-$f52_34 = Add %vo_6_6 4
-$f52_35 = Call 20($f52_34)
-%cnt_7_7 = $f52_35
-$f52_36 = CmpLt %cnt_7_7 1
-$f52_37 = CmpGt %cnt_7_7 16
-$f52_38 = MaskOr $f52_36 $f52_37
-$f52_39 = Add %vo_6_6 8
-$f52_40 = Mul %cnt_7_7 8
-$f52_41 = Add $f52_39 $f52_40
-$f52_42 = CmpGt $f52_41 %end_2_2
-$f52_43 = MaskOr $f52_38 $f52_42
-If $f52_43
+$f54_34 = Add %vo_6_6 4
+$f54_35 = Call 20($f54_34)
+%cnt_7_7 = $f54_35
+$f54_36 = CmpLt %cnt_7_7 1
+$f54_37 = CmpGt %cnt_7_7 16
+$f54_38 = MaskOr $f54_36 $f54_37
+$f54_39 = Add %vo_6_6 8
+$f54_40 = Mul %cnt_7_7 8
+$f54_41 = Add $f54_39 $f54_40
+$f54_42 = CmpGt $f54_41 %end_2_2
+$f54_43 = MaskOr $f54_38 $f54_42
+If $f54_43
 Return -12
 End
-$f52_44 = Call 45(31744, RSA_FP.off, 16)
+$f54_44 = Call 45(31744, RSA_FP.off, 16)
 %i_8_8 = 0
 %sel_9_9 = -1
 Block
 Loop proof=0
-$f52_45 = CmpLt %i_8_8 %cnt_7_7
-$f52_46 = MaskNot $f52_45
-BrIf $f52_46 1
+$f54_45 = CmpLt %i_8_8 %cnt_7_7
+$f54_46 = MaskNot $f54_45
+BrIf $f54_46 1
 Block
-$f52_47 = Add %vo_6_6 8
-$f52_48 = Mul %i_8_8 8
-$f52_49 = Add $f52_47 $f52_48
-$f52_50 = Call 31($f52_49, 31744, 8)
-$f52_51 = CmpEq $f52_50 0
-$f52_52 = MaskNot $f52_51
-If $f52_52
+$f54_47 = Add %vo_6_6 8
+$f54_48 = Mul %i_8_8 8
+$f54_49 = Add $f54_47 $f54_48
+$f54_50 = Call 31($f54_49, 31744, 8)
+$f54_51 = CmpEq $f54_50 0
+$f54_52 = MaskNot $f54_51
+If $f54_52
 %sel_9_9 = 0
 Br 3
 End
-$f52_53 = Add %vo_6_6 8
-$f52_54 = Mul %i_8_8 8
-$f52_55 = Add $f52_53 $f52_54
-$f52_56 = Call 31($f52_55, 31752, 8)
-$f52_57 = CmpEq $f52_56 0
-$f52_58 = MaskNot $f52_57
-If $f52_58
+$f54_53 = Add %vo_6_6 8
+$f54_54 = Mul %i_8_8 8
+$f54_55 = Add $f54_53 $f54_54
+$f54_56 = Call 31($f54_55, 31752, 8)
+$f54_57 = CmpEq $f54_56 0
+$f54_58 = MaskNot $f54_57
+If $f54_58
 %sel_9_9 = 1
 Br 3
 End
@@ -1328,136 +1361,136 @@ End
 Br 0
 End
 End
-$f52_59 = CmpLt %sel_9_9 0
-If $f52_59
+$f54_59 = CmpLt %sel_9_9 0
+If $f54_59
 Return -16
 End
-$f52_60 = Call 26(21952, %sel_9_9)
+$f54_60 = Call 26(21952, %sel_9_9)
 Return 0
 End 0
 
-# func 53: rsa_pad_encrypt
-$fn_53 = Func 53
+# func 55: rsa_pad_encrypt
+$fn_55 = Func 55
 local %inner_len_0 = 0
 local %sel_1_0 = 1
 local %tries_2_1 = 2
 local %r_3_2 = 3
 local %i_4_3 = 4
-$f53_1 = Call 21(21952)
-%sel_1_0 = $f53_1
-$f53_2 = CmpEq %sel_1_0 0
-If $f53_2
-$f53_3 = Call 45(34816, RSA1_N.off, 256)
+$f55_1 = Call 21(21952)
+%sel_1_0 = $f55_1
+$f55_2 = CmpEq %sel_1_0 0
+If $f55_2
+$f55_3 = Call 45(34816, RSA1_N.off, 256)
 Else
-$f53_4 = Call 45(34816, RSA2_N.off, 256)
+$f55_4 = Call 45(34816, RSA2_N.off, 256)
 End
-$f53_5 = Cast u8x1 1
-_ = RegionStore u8x1 0 21376 $f53_5
-$f53_6 = Cast u8x1 0
-_ = RegionStore u8x1 0 21377 $f53_6
-$f53_7 = Cast u8x1 1
-_ = RegionStore u8x1 0 21378 $f53_7
+$f55_5 = Cast u8x1 1
+_ = RegionStore u8x1 0 21376 $f55_5
+$f55_6 = Cast u8x1 0
+_ = RegionStore u8x1 0 21377 $f55_6
+$f55_7 = Cast u8x1 1
+_ = RegionStore u8x1 0 21378 $f55_7
 %tries_2_1 = 0
 Block
 Loop proof=0
-$f53_8 = CmpLt %tries_2_1 16
-$f53_9 = MaskNot $f53_8
-BrIf $f53_9 1
+$f55_8 = CmpLt %tries_2_1 16
+$f55_9 = MaskNot $f55_8
+BrIf $f55_9 1
 Block
-$f53_10 = Call 28(32768, 30720, %inner_len_0)
-$f53_11 = Add 32768 %inner_len_0
-$f53_12 = Sub 192 %inner_len_0
-$f53_13 = Call 2($f53_11, $f53_12, 0, 0)
-%r_3_2 = $f53_13
-$f53_14 = CmpLt %r_3_2 0
-If $f53_14
+$f55_10 = Call 28(32768, 30720, %inner_len_0)
+$f55_11 = Add 32768 %inner_len_0
+$f55_12 = Sub 192 %inner_len_0
+$f55_13 = Call 2($f55_11, $f55_12, 0, 0)
+%r_3_2 = $f55_13
+$f55_14 = CmpLt %r_3_2 0
+If $f55_14
 Return %r_3_2
 End
 %i_4_3 = 0
 Block
 Loop proof=0
-$f53_15 = CmpLt %i_4_3 192
-$f53_16 = MaskNot $f53_15
-BrIf $f53_16 1
+$f55_15 = CmpLt %i_4_3 192
+$f55_16 = MaskNot $f55_15
+BrIf $f55_16 1
 Block
-$f53_17 = Add 33792 %i_4_3
-$f53_18 = Sub 32959 %i_4_3
-$f53_19 = RegionLoad u8x1 0 $f53_18
-$f53_20 = Cast $f53_19
-$f53_21 = Cast u8x1 $f53_20
-_ = RegionStore u8x1 0 $f53_17 $f53_21
+$f55_17 = Add 33792 %i_4_3
+$f55_18 = Sub 32959 %i_4_3
+$f55_19 = RegionLoad u8x1 0 $f55_18
+$f55_20 = Cast $f55_19
+$f55_21 = Cast u8x1 $f55_20
+_ = RegionStore u8x1 0 $f55_17 $f55_21
 %i_4_3 = Add %i_4_3 1
 End
 Br 0
 End
 End
-$f53_22 = Call 2(21248, 32, 0, 0)
-%r_3_2 = $f53_22
-$f53_23 = CmpLt %r_3_2 0
-If $f53_23
+$f55_22 = Call 2(21248, 32, 0, 0)
+%r_3_2 = $f55_22
+$f55_23 = CmpLt %r_3_2 0
+If $f55_23
 Return %r_3_2
 End
-$f53_24 = Call 28(31744, 21248, 32)
-$f53_25 = Call 28(31776, 32768, 192)
-$f53_26 = Call 1(31744, 224, 33984, 0)
-%r_3_2 = $f53_26
-$f53_27 = CmpLt %r_3_2 0
-If $f53_27
+$f55_24 = Call 28(31744, 21248, 32)
+$f55_25 = Call 28(31776, 32768, 192)
+$f55_26 = Call 1(31744, 224, 33984, 0)
+%r_3_2 = $f55_26
+$f55_27 = CmpLt %r_3_2 0
+If $f55_27
 Return %r_3_2
 End
-$f53_28 = Call 30(21344, 32)
-$f53_29 = Call 17(33792, 224)
-$f53_30 = Call 3(1, 91259465126752, $f53_29, 33792)
-%r_3_2 = $f53_30
-$f53_31 = CmpLt %r_3_2 0
-If $f53_31
+$f55_28 = Call 30(21344, 32)
+$f55_29 = Call 17(33792, 224)
+$f55_30 = Call 3(1, 91259465126752, $f55_29, 33792)
+%r_3_2 = $f55_30
+$f55_31 = CmpLt %r_3_2 0
+If $f55_31
 Return %r_3_2
 End
-$f53_32 = Call 1(33792, 224, 21888, 0)
-%r_3_2 = $f53_32
-$f53_33 = CmpLt %r_3_2 0
-If $f53_33
+$f55_32 = Call 1(33792, 224, 21888, 0)
+%r_3_2 = $f55_32
+$f55_33 = CmpLt %r_3_2 0
+If $f55_33
 Return %r_3_2
 End
 %i_4_3 = 0
 Block
 Loop proof=0
-$f53_34 = CmpLt %i_4_3 32
-$f53_35 = MaskNot $f53_34
-BrIf $f53_35 1
+$f55_34 = CmpLt %i_4_3 32
+$f55_35 = MaskNot $f55_34
+BrIf $f55_35 1
 Block
-$f53_36 = Add 35072 %i_4_3
-$f53_37 = Add 21248 %i_4_3
-$f53_38 = RegionLoad u8x1 0 $f53_37
-$f53_39 = Cast $f53_38
-$f53_40 = Add 21888 %i_4_3
-$f53_41 = RegionLoad u8x1 0 $f53_40
-$f53_42 = Cast $f53_41
-$f53_43 = BitXor $f53_39 $f53_42
-$f53_44 = Cast u8x1 $f53_43
-_ = RegionStore u8x1 0 $f53_36 $f53_44
+$f55_36 = Add 35072 %i_4_3
+$f55_37 = Add 21248 %i_4_3
+$f55_38 = RegionLoad u8x1 0 $f55_37
+$f55_39 = Cast $f55_38
+$f55_40 = Add 21888 %i_4_3
+$f55_41 = RegionLoad u8x1 0 $f55_40
+$f55_42 = Cast $f55_41
+$f55_43 = BitXor $f55_39 $f55_42
+$f55_44 = Cast u8x1 $f55_43
+_ = RegionStore u8x1 0 $f55_36 $f55_44
 %i_4_3 = Add %i_4_3 1
 End
 Br 0
 End
 End
-$f53_45 = Call 28(35104, 33792, 224)
-$f53_46 = Call 17(35072, 256)
-$f53_47 = Call 17(34816, 256)
-$f53_48 = Call 6($f53_46, $f53_47, 0, 0)
-$f53_49 = CmpLt $f53_48 0
-If $f53_49
-$f53_50 = Call 17(35072, 256)
-$f53_51 = Call 17(21376, 3)
-$f53_52 = Call 17(34816, 256)
-$f53_53 = Call 4($f53_50, $f53_51, $f53_52, 35328)
-%r_3_2 = $f53_53
-$f53_54 = CmpLt %r_3_2 0
-If $f53_54
+$f55_45 = Call 28(35104, 33792, 224)
+$f55_46 = Call 17(35072, 256)
+$f55_47 = Call 17(34816, 256)
+$f55_48 = Call 6($f55_46, $f55_47, 0, 0)
+$f55_49 = CmpLt $f55_48 0
+If $f55_49
+$f55_50 = Call 17(35072, 256)
+$f55_51 = Call 17(21376, 3)
+$f55_52 = Call 17(34816, 256)
+$f55_53 = Call 4($f55_50, $f55_51, $f55_52, 35328)
+%r_3_2 = $f55_53
+$f55_54 = CmpLt %r_3_2 0
+If $f55_54
 Return %r_3_2
 End
-$f53_55 = Call 30(21248, 32)
-$f53_56 = Call 30(33792, 256)
+$f55_55 = Call 30(21248, 32)
+$f55_56 = Call 30(33792, 256)
 Return 0
 End
 %tries_2_1 = Add %tries_2_1 1
@@ -1468,8 +1501,8 @@ End
 Return -3
 End 0
 
-# func 54: step2
-$fn_54 = Func 54
+# func 56: step2
+$fn_56 = Func 56
 local %pql_0_0 = 0
 local %r_1_1 = 1
 local %po_2_2 = 2
@@ -1480,95 +1513,95 @@ local %pqo_6_6 = 6
 local %pqn_7_7 = 7
 local %off_8_8 = 8
 local %ilen_9_9 = 9
-$f54_1 = Call 21(21520)
-%pql_0_0 = $f54_1
-$f54_2 = Call 7(21504, %pql_0_0, 21536, 0)
-%r_1_1 = $f54_2
-$f54_3 = CmpLt %r_1_1 0
-If $f54_3
+$f56_1 = Call 21(21520)
+%pql_0_0 = $f56_1
+$f56_2 = Call 7(21504, %pql_0_0, 21536, 0)
+%r_1_1 = $f56_2
+$f56_3 = CmpLt %r_1_1 0
+If $f56_3
 Return %r_1_1
 End
-$f54_4 = Call 50(21536, 8)
-%po_2_2 = $f54_4
-$f54_5 = Sub 8 %po_2_2
-%pl_3_3 = $f54_5
-$f54_6 = Call 50(21544, 8)
-%qo_4_4 = $f54_6
-$f54_7 = Sub 8 %qo_4_4
-%ql_5_5 = $f54_7
-$f54_8 = Call 50(21504, %pql_0_0)
-%pqo_6_6 = $f54_8
-$f54_9 = Sub %pql_0_0 %pqo_6_6
-%pqn_7_7 = $f54_9
-$f54_10 = Call 2(20512, 32, 0, 0)
-%r_1_1 = $f54_10
-$f54_11 = CmpLt %r_1_1 0
-If $f54_11
+$f56_4 = Call 52(21536, 8)
+%po_2_2 = $f56_4
+$f56_5 = Sub 8 %po_2_2
+%pl_3_3 = $f56_5
+$f56_6 = Call 52(21544, 8)
+%qo_4_4 = $f56_6
+$f56_7 = Sub 8 %qo_4_4
+%ql_5_5 = $f56_7
+$f56_8 = Call 52(21504, %pql_0_0)
+%pqo_6_6 = $f56_8
+$f56_9 = Sub %pql_0_0 %pqo_6_6
+%pqn_7_7 = $f56_9
+$f56_10 = Call 2(20512, 32, 0, 0)
+%r_1_1 = $f56_10
+$f56_11 = CmpLt %r_1_1 0
+If $f56_11
 Return %r_1_1
 End
 %off_8_8 = 30720
-$f54_12 = Call 25(%off_8_8, 2211011308)
+$f56_12 = Call 25(%off_8_8, 2211011308)
 %off_8_8 = Add %off_8_8 4
-$f54_13 = Add 21504 %pqo_6_6
-$f54_14 = Call 43(%off_8_8, $f54_13, %pqn_7_7)
-%off_8_8 = Add %off_8_8 $f54_14
-$f54_15 = Add 21536 %po_2_2
-$f54_16 = Call 43(%off_8_8, $f54_15, %pl_3_3)
-%off_8_8 = Add %off_8_8 $f54_16
-$f54_17 = Add 21544 %qo_4_4
-$f54_18 = Call 43(%off_8_8, $f54_17, %ql_5_5)
-%off_8_8 = Add %off_8_8 $f54_18
-$f54_19 = Call 28(%off_8_8, 20480, 16)
+$f56_13 = Add 21504 %pqo_6_6
+$f56_14 = Call 43(%off_8_8, $f56_13, %pqn_7_7)
+%off_8_8 = Add %off_8_8 $f56_14
+$f56_15 = Add 21536 %po_2_2
+$f56_16 = Call 43(%off_8_8, $f56_15, %pl_3_3)
+%off_8_8 = Add %off_8_8 $f56_16
+$f56_17 = Add 21544 %qo_4_4
+$f56_18 = Call 43(%off_8_8, $f56_17, %ql_5_5)
+%off_8_8 = Add %off_8_8 $f56_18
+$f56_19 = Call 28(%off_8_8, 20480, 16)
 %off_8_8 = Add %off_8_8 16
-$f54_20 = Call 28(%off_8_8, 20496, 16)
+$f56_20 = Call 28(%off_8_8, 20496, 16)
 %off_8_8 = Add %off_8_8 16
-$f54_21 = Call 28(%off_8_8, 20512, 32)
+$f56_21 = Call 28(%off_8_8, 20512, 32)
 %off_8_8 = Add %off_8_8 32
-$f54_22 = Sub %off_8_8 30720
-%ilen_9_9 = $f54_22
-$f54_23 = CmpGt %ilen_9_9 144
-If $f54_23
+$f56_22 = Sub %off_8_8 30720
+%ilen_9_9 = $f56_22
+$f56_23 = CmpGt %ilen_9_9 144
+If $f56_23
 Return -8
 End
-$f54_24 = Call 53(%ilen_9_9)
-%r_1_1 = $f54_24
-$f54_25 = CmpLt %r_1_1 0
-If $f54_25
+$f56_24 = Call 55(%ilen_9_9)
+%r_1_1 = $f56_24
+$f56_25 = CmpLt %r_1_1 0
+If $f56_25
 Return %r_1_1
 End
 %off_8_8 = 30720
-$f54_26 = Call 25(%off_8_8, 3608339646)
+$f56_26 = Call 25(%off_8_8, 3608339646)
 %off_8_8 = Add %off_8_8 4
-$f54_27 = Call 28(%off_8_8, 20480, 16)
+$f56_27 = Call 28(%off_8_8, 20480, 16)
 %off_8_8 = Add %off_8_8 16
-$f54_28 = Call 28(%off_8_8, 20496, 16)
+$f56_28 = Call 28(%off_8_8, 20496, 16)
 %off_8_8 = Add %off_8_8 16
-$f54_29 = Add 21536 %po_2_2
-$f54_30 = Call 43(%off_8_8, $f54_29, %pl_3_3)
-%off_8_8 = Add %off_8_8 $f54_30
-$f54_31 = Add 21544 %qo_4_4
-$f54_32 = Call 43(%off_8_8, $f54_31, %ql_5_5)
-%off_8_8 = Add %off_8_8 $f54_32
-$f54_33 = Call 45(31744, RSA_FP.off, 16)
-$f54_34 = Call 21(21952)
-$f54_35 = Mul $f54_34 8
-$f54_36 = Add 31744 $f54_35
-$f54_37 = Call 28(%off_8_8, $f54_36, 8)
+$f56_29 = Add 21536 %po_2_2
+$f56_30 = Call 43(%off_8_8, $f56_29, %pl_3_3)
+%off_8_8 = Add %off_8_8 $f56_30
+$f56_31 = Add 21544 %qo_4_4
+$f56_32 = Call 43(%off_8_8, $f56_31, %ql_5_5)
+%off_8_8 = Add %off_8_8 $f56_32
+$f56_33 = Call 45(31744, RSA_FP.off, 16)
+$f56_34 = Call 21(21952)
+$f56_35 = Mul $f56_34 8
+$f56_36 = Add 31744 $f56_35
+$f56_37 = Call 28(%off_8_8, $f56_36, 8)
 %off_8_8 = Add %off_8_8 8
-$f54_38 = Call 43(%off_8_8, 35328, 256)
-%off_8_8 = Add %off_8_8 $f54_38
-$f54_39 = Sub %off_8_8 30720
-$f54_40 = Call 48($f54_39)
-%r_1_1 = $f54_40
-$f54_41 = CmpLt %r_1_1 0
-If $f54_41
+$f56_38 = Call 43(%off_8_8, 35328, 256)
+%off_8_8 = Add %off_8_8 $f56_38
+$f56_39 = Sub %off_8_8 30720
+$f56_40 = Call 50($f56_39)
+%r_1_1 = $f56_40
+$f56_41 = CmpLt %r_1_1 0
+If $f56_41
 Return %r_1_1
 End
 Return 0
 End 0
 
-# func 55: step3
-$fn_55 = Func 55
+# func 57: step3
+$fn_57 = Func 57
 local %l_0_0 = 0
 local %end_1_1 = 1
 local %ctor_2_2 = 2
@@ -1589,436 +1622,435 @@ local %inner_len_16_16 = 16
 local %off_17_17 = 17
 local %clen_18_18 = 18
 local %tot_19_19 = 19
-$f55_1 = Call 49()
-%l_0_0 = $f55_1
-$f55_2 = CmpLt %l_0_0 0
-If $f55_2
+$f57_1 = Call 51()
+%l_0_0 = $f57_1
+$f57_2 = CmpLt %l_0_0 0
+If $f57_2
 Return %l_0_0
 End
-$f55_3 = Add 26644 %l_0_0
-%end_1_1 = $f55_3
-$f55_4 = CmpLt %l_0_0 40
-If $f55_4
+$f57_3 = Add 26644 %l_0_0
+%end_1_1 = $f57_3
+$f57_4 = CmpLt %l_0_0 40
+If $f57_4
 Return -8
 End
-$f55_5 = Call 20(26644)
-%ctor_2_2 = $f55_5
-$f55_6 = CmpEq %ctor_2_2 2043348061
-If $f55_6
+$f57_5 = Call 20(26644)
+%ctor_2_2 = $f57_5
+$f57_6 = CmpEq %ctor_2_2 2043348061
+If $f57_6
 Return -4
 End
-$f55_8 = CmpEq %ctor_2_2 3504867164
-$f55_7 = MaskNot $f55_8
-If $f55_7
+$f57_8 = CmpEq %ctor_2_2 3504867164
+$f57_7 = MaskNot $f57_8
+If $f57_7
 Return -8
 End
-$f55_9 = Call 31(26648, 20480, 16)
-$f55_10 = CmpEq $f55_9 0
-If $f55_10
+$f57_9 = Call 31(26648, 20480, 16)
+$f57_10 = CmpEq $f57_9 0
+If $f57_10
 Return -15
 End
-$f55_11 = Call 31(26664, 20496, 16)
-$f55_12 = CmpEq $f55_11 0
-If $f55_12
+$f57_11 = Call 31(26664, 20496, 16)
+$f57_12 = CmpEq $f57_11 0
+If $f57_12
 Return -15
 End
-$f55_13 = Call 44(26680, %end_1_1)
-%sp_3_3 = $f55_13
-$f55_14 = CmpLt %sp_3_3 0
-If $f55_14
+$f57_13 = Call 44(26680, %end_1_1)
+%sp_3_3 = $f57_13
+$f57_14 = CmpLt %sp_3_3 0
+If $f57_14
 Return -12
 End
-$f55_15 = Call 16(%sp_3_3)
-%el_4_4 = $f55_15
-$f55_16 = CmpLt %el_4_4 64
-$f55_17 = CmpGt %el_4_4 1024
-$f55_18 = MaskOr $f55_16 $f55_17
-$f55_19 = BitAnd %el_4_4 15
-$f55_21 = CmpEq $f55_19 0
-$f55_20 = MaskNot $f55_21
-$f55_22 = MaskOr $f55_18 $f55_20
-If $f55_22
+$f57_15 = Call 16(%sp_3_3)
+%el_4_4 = $f57_15
+$f57_16 = CmpLt %el_4_4 64
+$f57_17 = CmpGt %el_4_4 1024
+$f57_18 = MaskOr $f57_16 $f57_17
+$f57_19 = BitAnd %el_4_4 15
+$f57_21 = CmpEq $f57_19 0
+$f57_20 = MaskNot $f57_21
+$f57_22 = MaskOr $f57_18 $f57_20
+If $f57_22
 Return -8
 End
-$f55_23 = Call 15(%sp_3_3)
-$f55_24 = Call 28(31744, $f55_23, %el_4_4)
-$f55_25 = Call 47()
-%r_5_5 = $f55_25
-$f55_26 = CmpLt %r_5_5 0
-If $f55_26
+$f57_23 = Call 15(%sp_3_3)
+$f57_24 = Call 28(31744, $f57_23, %el_4_4)
+$f57_25 = Call 49()
+%r_5_5 = $f57_25
+$f57_26 = CmpLt %r_5_5 0
+If $f57_26
 Return %r_5_5
 End
-$f55_27 = Call 17(31744, %el_4_4)
-$f55_28 = Call 3(0, 91396904080192, $f55_27, 31744)
-%r_5_5 = $f55_28
-$f55_29 = CmpLt %r_5_5 0
-If $f55_29
+$f57_27 = Call 17(31744, %el_4_4)
+$f57_28 = Call 3(0, 91396904080192, $f57_27, 31744)
+%r_5_5 = $f57_28
+$f57_29 = CmpLt %r_5_5 0
+If $f57_29
 Return %r_5_5
 End
-$f55_30 = Add 31744 %el_4_4
-%dend_6_6 = $f55_30
+$f57_30 = Add 31744 %el_4_4
+%dend_6_6 = $f57_30
 %p0_7_7 = 31764
-$f55_31 = Call 20(%p0_7_7)
-$f55_33 = CmpEq $f55_31 3045658042
-$f55_32 = MaskNot $f55_33
-If $f55_32
+$f57_31 = Call 20(%p0_7_7)
+$f57_33 = CmpEq $f57_31 3045658042
+$f57_32 = MaskNot $f57_33
+If $f57_32
 Return -8
 End
 %t_8_8 = 0
-$f55_34 = Add %p0_7_7 4
-$f55_35 = Call 31($f55_34, 20480, 16)
-$f55_36 = CmpEq $f55_35 0
-If $f55_36
+$f57_34 = Add %p0_7_7 4
+$f57_35 = Call 31($f57_34, 20480, 16)
+$f57_36 = CmpEq $f57_35 0
+If $f57_36
 %t_8_8 = 1
 Else
-$f55_37 = Add %p0_7_7 20
-$f55_38 = Call 31($f55_37, 20496, 16)
-$f55_39 = CmpEq $f55_38 0
-If $f55_39
+$f57_37 = Add %p0_7_7 20
+$f57_38 = Call 31($f57_37, 20496, 16)
+$f57_39 = CmpEq $f57_38 0
+If $f57_39
 %t_8_8 = 1
 End
 End
-$f55_40 = CmpEq %t_8_8 1
-If $f55_40
+$f57_40 = CmpEq %t_8_8 1
+If $f57_40
 Return -15
 End
-$f55_41 = Add %p0_7_7 36
-$f55_42 = Call 20($f55_41)
-%g_9_9 = $f55_42
-$f55_43 = CmpLt %g_9_9 2
-$f55_44 = CmpGt %g_9_9 7
-$f55_45 = MaskOr $f55_43 $f55_44
-If $f55_45
+$f57_41 = Add %p0_7_7 36
+$f57_42 = Call 20($f57_41)
+%g_9_9 = $f57_42
+$f57_43 = Call 46(%g_9_9)
+$f57_44 = CmpEq $f57_43 0
+If $f57_44
 Return -17
 End
-$f55_46 = Add %p0_7_7 40
-$f55_47 = Call 44($f55_46, %dend_6_6)
-%ps_10_10 = $f55_47
-$f55_48 = CmpLt %ps_10_10 0
-If $f55_48
+$f57_45 = Add %p0_7_7 40
+$f57_46 = Call 44($f57_45, %dend_6_6)
+%ps_10_10 = $f57_46
+$f57_47 = CmpLt %ps_10_10 0
+If $f57_47
 Return -12
 End
-$f55_49 = Call 16(%ps_10_10)
-$f55_51 = CmpEq $f55_49 256
-$f55_50 = MaskNot $f55_51
-If $f55_50
+$f57_48 = Call 16(%ps_10_10)
+$f57_50 = CmpEq $f57_48 256
+$f57_49 = MaskNot $f57_50
+If $f57_49
 Return -17
 End
-$f55_52 = Call 45(36864, DH_PRIME.off, 256)
-$f55_53 = Call 15(%ps_10_10)
-$f55_54 = Call 31($f55_53, 36864, 256)
-$f55_55 = CmpEq $f55_54 0
-If $f55_55
+$f57_51 = Call 45(36864, DH_PRIME.off, 256)
+$f57_52 = Call 15(%ps_10_10)
+$f57_53 = Call 31($f57_52, 36864, 256)
+$f57_54 = CmpEq $f57_53 0
+If $f57_54
 Return -17
 End
-$f55_56 = Add %p0_7_7 40
-$f55_57 = Call 42(256)
-$f55_58 = Add $f55_56 $f55_57
-%gao_11_11 = $f55_58
-$f55_59 = Call 44(%gao_11_11, %dend_6_6)
-%gs_12_12 = $f55_59
-$f55_60 = CmpLt %gs_12_12 0
-If $f55_60
+$f57_55 = Add %p0_7_7 40
+$f57_56 = Call 42(256)
+$f57_57 = Add $f57_55 $f57_56
+%gao_11_11 = $f57_57
+$f57_58 = Call 44(%gao_11_11, %dend_6_6)
+%gs_12_12 = $f57_58
+$f57_59 = CmpLt %gs_12_12 0
+If $f57_59
 Return -12
 End
-$f55_61 = Call 16(%gs_12_12)
-%gl_13_13 = $f55_61
-$f55_62 = CmpLt %gl_13_13 1
-$f55_63 = CmpGt %gl_13_13 256
-$f55_64 = MaskOr $f55_62 $f55_63
-If $f55_64
+$f57_60 = Call 16(%gs_12_12)
+%gl_13_13 = $f57_60
+$f57_61 = CmpLt %gl_13_13 1
+$f57_62 = CmpGt %gl_13_13 256
+$f57_63 = MaskOr $f57_61 $f57_62
+If $f57_63
 Return -17
 End
-$f55_65 = Call 30(37120, 256)
-$f55_66 = Sub 37376 %gl_13_13
-$f55_67 = Call 15(%gs_12_12)
-$f55_68 = Call 28($f55_66, $f55_67, %gl_13_13)
-$f55_69 = Call 42(%gl_13_13)
-$f55_70 = Add %gao_11_11 $f55_69
-%to_14_14 = $f55_70
-$f55_71 = Add %to_14_14 4
-$f55_72 = CmpGt $f55_71 %dend_6_6
-If $f55_72
+$f57_64 = Call 30(37120, 256)
+$f57_65 = Sub 37376 %gl_13_13
+$f57_66 = Call 15(%gs_12_12)
+$f57_67 = Call 28($f57_65, $f57_66, %gl_13_13)
+$f57_68 = Call 42(%gl_13_13)
+$f57_69 = Add %gao_11_11 $f57_68
+%to_14_14 = $f57_69
+$f57_70 = Add %to_14_14 4
+$f57_71 = CmpGt $f57_70 %dend_6_6
+If $f57_71
 Return -12
 End
-$f55_73 = Call 20(%to_14_14)
-%stime_15_15 = $f55_73
-$f55_74 = Add %to_14_14 4
-$f55_75 = Sub $f55_74 %p0_7_7
-%inner_len_16_16 = $f55_75
-$f55_76 = Call 0(%p0_7_7, %inner_len_16_16, 21888, 0)
-%r_5_5 = $f55_76
-$f55_77 = CmpLt %r_5_5 0
-If $f55_77
+$f57_72 = Call 20(%to_14_14)
+%stime_15_15 = $f57_72
+$f57_73 = Add %to_14_14 4
+$f57_74 = Sub $f57_73 %p0_7_7
+%inner_len_16_16 = $f57_74
+$f57_75 = Call 0(%p0_7_7, %inner_len_16_16, 21888, 0)
+%r_5_5 = $f57_75
+$f57_76 = CmpLt %r_5_5 0
+If $f57_76
 Return %r_5_5
 End
-$f55_78 = Call 31(21888, 31744, 20)
-$f55_79 = CmpEq $f55_78 0
-If $f55_79
+$f57_77 = Call 31(21888, 31744, 20)
+$f57_78 = CmpEq $f57_77 0
+If $f57_78
 Return -18
 End
-$f55_80 = Call 51(37120)
-$f55_81 = CmpEq $f55_80 0
-If $f55_81
+$f57_79 = Call 53(37120)
+$f57_80 = CmpEq $f57_79 0
+If $f57_80
 Return -17
 End
-$f55_82 = Call 13(%stime_15_15)
-$f55_83 = Cast u8x1 %g_9_9
-_ = RegionStore u8x1 0 21968 $f55_83
-$f55_84 = Call 2(37376, 256, 0, 0)
-%r_5_5 = $f55_84
-$f55_85 = CmpLt %r_5_5 0
-If $f55_85
+$f57_81 = Call 13(%stime_15_15)
+$f57_82 = Cast u8x1 %g_9_9
+_ = RegionStore u8x1 0 21968 $f57_82
+$f57_83 = Call 2(37376, 256, 0, 0)
+%r_5_5 = $f57_83
+$f57_84 = CmpLt %r_5_5 0
+If $f57_84
 Return %r_5_5
 End
-$f55_86 = Call 17(21968, 1)
-$f55_87 = Call 17(37376, 256)
-$f55_88 = Call 17(36864, 256)
-$f55_89 = Call 4($f55_86, $f55_87, $f55_88, 37632)
-%r_5_5 = $f55_89
-$f55_90 = CmpLt %r_5_5 0
-If $f55_90
+$f57_85 = Call 17(21968, 1)
+$f57_86 = Call 17(37376, 256)
+$f57_87 = Call 17(36864, 256)
+$f57_88 = Call 4($f57_85, $f57_86, $f57_87, 37632)
+%r_5_5 = $f57_88
+$f57_89 = CmpLt %r_5_5 0
+If $f57_89
 Return %r_5_5
 End
-$f55_91 = Call 17(37120, 256)
-$f55_92 = Call 17(37376, 256)
-$f55_93 = Call 17(36864, 256)
-$f55_94 = Call 4($f55_91, $f55_92, $f55_93, 37888)
-%r_5_5 = $f55_94
-$f55_95 = CmpLt %r_5_5 0
-If $f55_95
+$f57_90 = Call 17(37120, 256)
+$f57_91 = Call 17(37376, 256)
+$f57_92 = Call 17(36864, 256)
+$f57_93 = Call 4($f57_90, $f57_91, $f57_92, 37888)
+%r_5_5 = $f57_93
+$f57_94 = CmpLt %r_5_5 0
+If $f57_94
 Return %r_5_5
 End
-$f55_96 = Call 51(37632)
-$f55_97 = CmpEq $f55_96 0
-If $f55_97
+$f57_95 = Call 53(37632)
+$f57_96 = CmpEq $f57_95 0
+If $f57_96
 Return -17
 End
-$f55_98 = Call 51(37888)
-$f55_99 = CmpEq $f55_98 0
-If $f55_99
+$f57_97 = Call 53(37888)
+$f57_98 = CmpEq $f57_97 0
+If $f57_98
 Return -17
 End
 %off_17_17 = 30720
-$f55_100 = Call 25(%off_17_17, 1715713620)
+$f57_99 = Call 25(%off_17_17, 1715713620)
 %off_17_17 = Add %off_17_17 4
-$f55_101 = Call 28(%off_17_17, 20480, 16)
+$f57_100 = Call 28(%off_17_17, 20480, 16)
 %off_17_17 = Add %off_17_17 16
-$f55_102 = Call 28(%off_17_17, 20496, 16)
+$f57_101 = Call 28(%off_17_17, 20496, 16)
 %off_17_17 = Add %off_17_17 16
-$f55_103 = Call 26(%off_17_17, 0)
+$f57_102 = Call 26(%off_17_17, 0)
 %off_17_17 = Add %off_17_17 8
-$f55_104 = Call 43(%off_17_17, 37632, 256)
-%off_17_17 = Add %off_17_17 $f55_104
-$f55_105 = Sub %off_17_17 30720
-%clen_18_18 = $f55_105
-$f55_106 = Call 0(30720, %clen_18_18, 31744, 0)
-%r_5_5 = $f55_106
-$f55_107 = CmpLt %r_5_5 0
-If $f55_107
+$f57_103 = Call 43(%off_17_17, 37632, 256)
+%off_17_17 = Add %off_17_17 $f57_103
+$f57_104 = Sub %off_17_17 30720
+%clen_18_18 = $f57_104
+$f57_105 = Call 0(30720, %clen_18_18, 31744, 0)
+%r_5_5 = $f57_105
+$f57_106 = CmpLt %r_5_5 0
+If $f57_106
 Return %r_5_5
 End
-$f55_108 = Call 28(31764, 30720, %clen_18_18)
-$f55_109 = Add 20 %clen_18_18
-$f55_110 = Add $f55_109 15
-$f55_111 = BitAnd $f55_110 -16
-%tot_19_19 = $f55_111
-$f55_112 = Add 31764 %clen_18_18
-$f55_113 = Sub %tot_19_19 20
-$f55_114 = Sub $f55_113 %clen_18_18
-$f55_115 = Call 2($f55_112, $f55_114, 0, 0)
-%r_5_5 = $f55_115
-$f55_116 = CmpLt %r_5_5 0
-If $f55_116
+$f57_107 = Call 28(31764, 30720, %clen_18_18)
+$f57_108 = Add 20 %clen_18_18
+$f57_109 = Add $f57_108 15
+$f57_110 = BitAnd $f57_109 -16
+%tot_19_19 = $f57_110
+$f57_111 = Add 31764 %clen_18_18
+$f57_112 = Sub %tot_19_19 20
+$f57_113 = Sub $f57_112 %clen_18_18
+$f57_114 = Call 2($f57_111, $f57_113, 0, 0)
+%r_5_5 = $f57_114
+$f57_115 = CmpLt %r_5_5 0
+If $f57_115
 Return %r_5_5
 End
-$f55_117 = Call 47()
-%r_5_5 = $f55_117
-$f55_118 = CmpLt %r_5_5 0
-If $f55_118
+$f57_116 = Call 49()
+%r_5_5 = $f57_116
+$f57_117 = CmpLt %r_5_5 0
+If $f57_117
 Return %r_5_5
 End
-$f55_119 = Call 17(31744, %tot_19_19)
-$f55_120 = Call 3(1, 91396904080192, $f55_119, 31744)
-%r_5_5 = $f55_120
-$f55_121 = CmpLt %r_5_5 0
-If $f55_121
+$f57_118 = Call 17(31744, %tot_19_19)
+$f57_119 = Call 3(1, 91396904080192, $f57_118, 31744)
+%r_5_5 = $f57_119
+$f57_120 = CmpLt %r_5_5 0
+If $f57_120
 Return %r_5_5
 End
 %off_17_17 = 30720
-$f55_122 = Call 25(%off_17_17, 4110704415)
+$f57_121 = Call 25(%off_17_17, 4110704415)
 %off_17_17 = Add %off_17_17 4
-$f55_123 = Call 28(%off_17_17, 20480, 16)
+$f57_122 = Call 28(%off_17_17, 20480, 16)
 %off_17_17 = Add %off_17_17 16
-$f55_124 = Call 28(%off_17_17, 20496, 16)
+$f57_123 = Call 28(%off_17_17, 20496, 16)
 %off_17_17 = Add %off_17_17 16
-$f55_125 = Call 43(%off_17_17, 31744, %tot_19_19)
-%off_17_17 = Add %off_17_17 $f55_125
-$f55_126 = Sub %off_17_17 30720
-$f55_127 = Call 48($f55_126)
-Return $f55_127
+$f57_124 = Call 43(%off_17_17, 31744, %tot_19_19)
+%off_17_17 = Add %off_17_17 $f57_124
+$f57_125 = Sub %off_17_17 30720
+$f57_126 = Call 50($f57_125)
+Return $f57_126
 End 0
 
-# func 56: step4
-$fn_56 = Func 56
+# func 58: step4
+$fn_58 = Func 58
 local %l_0_0 = 0
 local %ctor_1_1 = 1
 local %t_2_2 = 2
 local %r_3_3 = 3
 local %i_4_4 = 4
-$f56_1 = Call 49()
-%l_0_0 = $f56_1
-$f56_2 = CmpLt %l_0_0 0
-If $f56_2
+$f58_1 = Call 51()
+%l_0_0 = $f58_1
+$f58_2 = CmpLt %l_0_0 0
+If $f58_2
 Return %l_0_0
 End
-$f56_3 = CmpLt %l_0_0 52
-If $f56_3
+$f58_3 = CmpLt %l_0_0 52
+If $f58_3
 Return -8
 End
-$f56_4 = Call 20(26644)
-%ctor_1_1 = $f56_4
+$f58_4 = Call 20(26644)
+%ctor_1_1 = $f58_4
 %t_2_2 = 0
-$f56_5 = Call 31(26648, 20480, 16)
-$f56_6 = CmpEq $f56_5 0
-If $f56_6
+$f58_5 = Call 31(26648, 20480, 16)
+$f58_6 = CmpEq $f58_5 0
+If $f58_6
 %t_2_2 = 1
 Else
-$f56_7 = Call 31(26664, 20496, 16)
-$f56_8 = CmpEq $f56_7 0
-If $f56_8
+$f58_7 = Call 31(26664, 20496, 16)
+$f58_8 = CmpEq $f58_7 0
+If $f58_8
 %t_2_2 = 1
 End
 End
-$f56_9 = CmpEq %t_2_2 1
-If $f56_9
+$f58_9 = CmpEq %t_2_2 1
+If $f58_9
 Return -15
 End
-$f56_10 = CmpEq %ctor_1_1 1188831161
-$f56_11 = CmpEq %ctor_1_1 2795351554
-$f56_12 = MaskOr $f56_10 $f56_11
-If $f56_12
+$f58_10 = CmpEq %ctor_1_1 1188831161
+$f58_11 = CmpEq %ctor_1_1 2795351554
+$f58_12 = MaskOr $f58_10 $f58_11
+If $f58_12
 Return -17
 End
-$f56_14 = CmpEq %ctor_1_1 1003222836
-$f56_13 = MaskNot $f56_14
-If $f56_13
+$f58_14 = CmpEq %ctor_1_1 1003222836
+$f58_13 = MaskNot $f58_14
+If $f58_13
 Return -8
 End
-$f56_15 = Call 28(20736, 37888, 256)
-$f56_16 = Call 0(20736, 256, 21888, 0)
-%r_3_3 = $f56_16
-$f56_17 = CmpLt %r_3_3 0
-If $f56_17
+$f58_15 = Call 28(20736, 37888, 256)
+$f58_16 = Call 0(20736, 256, 21888, 0)
+%r_3_3 = $f58_16
+$f58_17 = CmpLt %r_3_3 0
+If $f58_17
 Return %r_3_3
 End
-$f56_18 = Call 28(20992, 21900, 8)
-$f56_19 = Call 28(30720, 20512, 32)
-$f56_20 = Cast u8x1 1
-_ = RegionStore u8x1 0 30752 $f56_20
-$f56_21 = Call 28(30753, 21888, 8)
-$f56_22 = Call 0(30720, 41, 21760, 0)
-%r_3_3 = $f56_22
-$f56_23 = CmpLt %r_3_3 0
-If $f56_23
+$f58_18 = Call 28(20992, 21900, 8)
+$f58_19 = Call 28(30720, 20512, 32)
+$f58_20 = Cast u8x1 1
+_ = RegionStore u8x1 0 30752 $f58_20
+$f58_21 = Call 28(30753, 21888, 8)
+$f58_22 = Call 0(30720, 41, 21760, 0)
+%r_3_3 = $f58_22
+$f58_23 = CmpLt %r_3_3 0
+If $f58_23
 Return %r_3_3
 End
-$f56_24 = Call 31(21764, 26680, 16)
-$f56_25 = CmpEq $f56_24 0
-If $f56_25
+$f58_24 = Call 31(21764, 26680, 16)
+$f58_25 = CmpEq $f58_24 0
+If $f58_25
 Return -18
 End
 %i_4_4 = 0
 Block
 Loop proof=0
-$f56_26 = CmpLt %i_4_4 8
-$f56_27 = MaskNot $f56_26
-BrIf $f56_27 1
+$f58_26 = CmpLt %i_4_4 8
+$f58_27 = MaskNot $f58_26
+BrIf $f58_27 1
 Block
-$f56_28 = Add 21000 %i_4_4
-$f56_29 = Add 20512 %i_4_4
-$f56_30 = RegionLoad u8x1 0 $f56_29
-$f56_31 = Cast $f56_30
-$f56_32 = Add 20496 %i_4_4
-$f56_33 = RegionLoad u8x1 0 $f56_32
-$f56_34 = Cast $f56_33
-$f56_35 = BitXor $f56_31 $f56_34
-$f56_36 = Cast u8x1 $f56_35
-_ = RegionStore u8x1 0 $f56_28 $f56_36
+$f58_28 = Add 21000 %i_4_4
+$f58_29 = Add 20512 %i_4_4
+$f58_30 = RegionLoad u8x1 0 $f58_29
+$f58_31 = Cast $f58_30
+$f58_32 = Add 20496 %i_4_4
+$f58_33 = RegionLoad u8x1 0 $f58_32
+$f58_34 = Cast $f58_33
+$f58_35 = BitXor $f58_31 $f58_34
+$f58_36 = Cast u8x1 $f58_35
+_ = RegionStore u8x1 0 $f58_28 $f58_36
 %i_4_4 = Add %i_4_4 1
 End
 Br 0
 End
 End
-$f56_37 = Call 30(20512, 32)
-$f56_38 = Call 30(37376, 256)
-$f56_39 = Call 30(37888, 256)
-$f56_40 = Call 30(21280, 32)
-$f56_41 = Call 30(21312, 32)
-$f56_42 = Call 30(31744, 1024)
-$f56_43 = Call 30(30720, 1024)
+$f58_37 = Call 30(20512, 32)
+$f58_38 = Call 30(37376, 256)
+$f58_39 = Call 30(37888, 256)
+$f58_40 = Call 30(21280, 32)
+$f58_41 = Call 30(21312, 32)
+$f58_42 = Call 30(31744, 1024)
+$f58_43 = Call 30(30720, 1024)
 Return 0
 End 0
 
-# func 57: auth_exchange
-$fn_57 = Func 57
+# func 59: auth_exchange
+$fn_59 = Func 59
 local %host_span_0 = 0
 local %port_1 = 1
 local %z_2 = 2
 local %z2_3 = 3
 local %r_4_0 = 4
-$f57_1 = Call 9(%host_span_0, %port_1, 20000, 0)
-%r_4_0 = $f57_1
-$f57_2 = CmpLt %r_4_0 0
-If $f57_2
+$f59_1 = Call 9(%host_span_0, %port_1, 20000, 0)
+%r_4_0 = $f59_1
+$f59_2 = CmpLt %r_4_0 0
+If $f59_2
 Return %r_4_0
 End
-$f57_3 = Call 52()
-%r_4_0 = $f57_3
-$f57_4 = CmpLt %r_4_0 0
-If $f57_4
-$f57_5 = Call 8()
+$f59_3 = Call 54()
+%r_4_0 = $f59_3
+$f59_4 = CmpLt %r_4_0 0
+If $f59_4
+$f59_5 = Call 8()
 Return %r_4_0
 End
-$f57_6 = Call 54()
-%r_4_0 = $f57_6
-$f57_7 = CmpLt %r_4_0 0
-If $f57_7
-$f57_8 = Call 8()
+$f59_6 = Call 56()
+%r_4_0 = $f59_6
+$f59_7 = CmpLt %r_4_0 0
+If $f59_7
+$f59_8 = Call 8()
 Return %r_4_0
 End
-$f57_9 = Call 55()
-%r_4_0 = $f57_9
-$f57_10 = CmpLt %r_4_0 0
-If $f57_10
-$f57_11 = Call 8()
+$f59_9 = Call 57()
+%r_4_0 = $f59_9
+$f59_10 = CmpLt %r_4_0 0
+If $f59_10
+$f59_11 = Call 8()
 Return %r_4_0
 End
-$f57_12 = Call 56()
-%r_4_0 = $f57_12
-$f57_13 = CmpLt %r_4_0 0
-If $f57_13
-$f57_14 = Call 8()
+$f59_12 = Call 58()
+%r_4_0 = $f59_12
+$f59_13 = CmpLt %r_4_0 0
+If $f59_13
+$f59_14 = Call 8()
 Return %r_4_0
 End
 Return 0
 End 0
 
-# func 58: auth_out
-$fn_58 = Func 58
+# func 60: auth_out
+$fn_60 = Func 60
 local %out_0 = 0
 local %z_1 = 1
 local %z2_2 = 2
 local %z3_3 = 3
-$f58_1 = Call 28(%out_0, 20736, 256)
-$f58_2 = Add %out_0 256
-$f58_3 = Call 28($f58_2, 20992, 8)
-$f58_4 = Add %out_0 264
-$f58_5 = Call 28($f58_4, 21000, 8)
-$f58_6 = Add %out_0 272
-$f58_7 = Call 14()
-$f58_8 = Call 26($f58_6, $f58_7)
+$f60_1 = Call 28(%out_0, 20736, 256)
+$f60_2 = Add %out_0 256
+$f60_3 = Call 28($f60_2, 20992, 8)
+$f60_4 = Add %out_0 264
+$f60_5 = Call 28($f60_4, 21000, 8)
+$f60_6 = Add %out_0 272
+$f60_7 = Call 14()
+$f60_8 = Call 26($f60_6, $f60_7)
 Return 280
 End 0
 
-output $fn_58
+output $fn_60

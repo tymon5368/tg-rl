@@ -30,6 +30,7 @@ import tg_net::msg_id_next(0);
 import tg_auth::auth_exchange(4);
 import tg_auth::auth_out(4);
 import tg_auth::auth_kdf_test(4);
+import tg_auth::dh_g_ok(4);
 import tg_mtproto::mt_cfg(4);
 import tg_mtproto::mt_install(4);
 import tg_mtproto::mt_adopt(4);
@@ -104,21 +105,22 @@ func cmd_crypto(cmd, out) {
   if (cmd == 14) { r = bn_mul(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), out, u32arg(2)); return emit(r, out, r < 0 ? 0 : r); }
   if (cmd == 15) { r = modsub(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
   if (cmd == 16) { r = modadd(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 17) { r = dh_g_ok(u32arg(0), 0, 0, 0); return emit(r, out, 0); }
   return emit(-999, 0, 0);
 }
 
 // ping -> pong over the encrypted session; resends after bad_server_salt. out: events log (count, kinds...)
 func ping_loop(out) {
-  let body = out + 0x100; let ev = out + 0x200; let cur = out + 0x300;
+  let body = out + 0x100; let ev = out + 0x200; let cur = out + 0x800;
   let r = rand(out + 0x80, 8, 0, 0); if (r < 0) { return r; }
   st32le(body, 0x7abe77ec); cpy(body + 4, out + 0x80, 8);
   let mid = mt_send(body, 12, 1, 0); if (mid < 0) { return mid; }
   let n = 0; let tries = 0;
-  while (tries < 12) {
+  while (tries < 1200) {
     let k = mt_poll(15000, 0, 0, 0);
     if (k < 0) { return k; }
     if (k == 0) { return TG_ERR_TIMEOUT; }
-    mem[ev + 8 + n] = k; if (n < 200) { n += 1; }
+    mem[ev + 8 + n] = k; if (n < 1000) { n += 1; }
     mt_cur(cur, 0, 0, 0);
     if (k == 3) {
       if (ld64le(cur + 32) == mid && ceq(ld64le(cur + 16) + 12, out + 0x80, 8)) { st64le(ev, n); mt_flush_acks(0, 0, 0, 0); return 0; }

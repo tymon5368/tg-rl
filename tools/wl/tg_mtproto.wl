@@ -51,6 +51,11 @@ const M_RPCERR = 0xB5C8;  // last rpc_error code
 const M_BADID = 0xB5D0;   // bad_msg_id of the last bad_server_salt / bad_msg_notification
 const M_UPID = 0xB5D8;    // req_msg_id (rpc_result) / pong msg_id
 const MAX_ACKS = 64;
+const M_RXN = 0xC000;     // number of server msg_ids accepted since the session started (ring write counter)
+const M_RING = 0xC040;    // RX_RING most recent accepted server msg_ids (8 bytes each) -> 0xC040..0xC840
+const RX_RING = 256;
+const RX_PAST = 300;      // seconds a msg_id may lag behind our (server-synced) clock
+const RX_FUTURE = 30;     // seconds a msg_id may be ahead of it
 
 export func mt_cfg(rx_off, rx_cap, tx_off, tx_cap) {
   if (range_ok(rx_off, rx_cap) == 0 || range_ok(tx_off, tx_cap) == 0) { return TG_ERR_BOUNDS; }
@@ -68,7 +73,7 @@ export func mt_install(key_off, salt_off, z, z2) {
 }
 export func mt_new_session() {
   let r = rand(M_SESS, 8, 0, 0); if (r < 0) { return r; }
-  st64le(M_SEQ, 0); st64le(M_LASTID, 0); st64le(M_CPOS, 0); st64le(M_NACK, 0); st64le(M_HAVE, 1);
+  st64le(M_SEQ, 0); st64le(M_LASTID, 0); st64le(M_CPOS, 0); st64le(M_NACK, 0); st64le(M_RXN, 0); st64le(M_HAVE, 1);
   return 0;
 }
 // adopt the key just negotiated by tg_auth (shared fixed layout, see docs/MODULE_ABI.md)
@@ -131,7 +136,39 @@ export func mt_send(body_off, body_len, content, z) {
   return mid;
 }
 
-// Receive and decrypt one transport packet. Returns 0 and leaves the plaintext message fields in M_R*, or an error.
+// Validate the msg_id of an incoming (authenticated) server message; returns 1 to accept it (and remember it), 0 to drop it silently.
+// core.telegram.org/mtproto/security_guidelines#checking-msg-id and /description#message-identifier-msg-id:
+//  - server msg_ids are odd (1 or 3 mod 4);
+//  - the embedded unix time must be within [now - 300 s, now + 30 s] of the server-synced clock; bad_msg_notification is exempt
+//    from this window because it is how a skewed clock is repaired (codes 16/17), but never from parity/replay checks;
+//  - a msg_id already seen is a replay -> dropped, and not acked;
+//  - once the ring of the last RX_RING ids is full, an id below the smallest one cannot be told apart from a replay -> dropped.
+func check_rx_mid(mid, off, len) {
+  if ((mid & 1) == 0) { return 0; }
+  let badmsg = 0;
+  if (len >= 4 && ld32le(off) == 0xa7eff811) { badmsg = 1; }
+  if (badmsg == 0) {
+    let t = (mid >> 32) & 0xFFFFFFFF;
+    let now = unix_now();
+    if (t < now - RX_PAST || t > now + RX_FUTURE) { return 0; }
+  }
+  let n = ld64le(M_RXN);
+  let cnt = n;
+  if (cnt > RX_RING) { cnt = RX_RING; }
+  let i = 0; let mn = 0x7FFFFFFFFFFFFFFF;
+  while (i < cnt) {
+    let v = ld64le(M_RING + i * 8);
+    if (v == mid) { return 0; }
+    if (v < mn) { mn = v; }
+    i += 1;
+  }
+  if (cnt == RX_RING && mid < mn) { return 0; }
+  st64le(M_RING + (n & (RX_RING - 1)) * 8, mid);
+  st64le(M_RXN, n + 1);
+  return 1;
+}
+
+// Receive and decrypt one transport packet. Returns 0 and leaves the plaintext message fields in M_R*, 1 when the packet was authentic but its msg_id was rejected (dropped), or an error.
 func recv_packet(timeout_ms) {
   let rx = ld64le(M_RXOFF); let cap = ld64le(M_RXCAP);
   let n = tp_recv(rx + 64, cap - 64, timeout_ms, 0);
@@ -149,7 +186,9 @@ func recv_packet(timeout_ms) {
   if (ceq(p + 8, M_SESS, 8) == 0) { return TG_ERR_PROTO; }
   let blen = ld32le(p + 28);
   if (blen < 4 || (blen & 3) != 0 || 32 + blen > cl || cl - 32 - blen < 12 || cl - 32 - blen > 1024) { return TG_ERR_PROTO; }
-  st64le(M_RMID, ld64le(p + 16)); st64le(M_RSEQ, ld32le(p + 24));
+  let rmid = ld64le(p + 16);
+  if (check_rx_mid(rmid, p + 32, blen) == 0) { return 1; }
+  st64le(M_RMID, rmid); st64le(M_RSEQ, ld32le(p + 24));
   st64le(M_ROFF, p + 32); st64le(M_RLEN, blen);
   return 0;
 }
@@ -176,16 +215,21 @@ export func mt_flush_acks(z, z1, z2, z3) {
 
 // advance to the next message inside the current packet/container; returns 1 when a message is current, 0 when exhausted
 func container_next() {
-  let left = ld64le(M_CLEFT);
-  if (left <= 0) { st64le(M_CPOS, 0); return 0; }
-  let pos = ld64le(M_CPOS); let end = ld64le(M_CEND);
-  if (pos + 16 > end) { return TG_ERR_TL; }
-  let l = ld32le(pos + 12);
-  if (l < 4 || (l & 3) != 0 || pos + 16 + l > end) { return TG_ERR_TL; }
-  st64le(M_RMID, ld64le(pos)); st64le(M_RSEQ, ld32le(pos + 8));
-  st64le(M_ROFF, pos + 16); st64le(M_RLEN, l);
-  st64le(M_CPOS, pos + 16 + l); st64le(M_CLEFT, left - 1);
-  return 1;
+  while (1) {
+    let left = ld64le(M_CLEFT);
+    if (left <= 0) { st64le(M_CPOS, 0); return 0; }
+    let pos = ld64le(M_CPOS); let end = ld64le(M_CEND);
+    if (pos + 16 > end) { return TG_ERR_TL; }
+    let l = ld32le(pos + 12);
+    if (l < 4 || (l & 3) != 0 || pos + 16 + l > end) { return TG_ERR_TL; }
+    st64le(M_CPOS, pos + 16 + l); st64le(M_CLEFT, left - 1);
+    let cmid = ld64le(pos);
+    if (check_rx_mid(cmid, pos + 16, l) == 0) { continue; }   // dropped inner message: not surfaced, not acked
+    st64le(M_RMID, cmid); st64le(M_RSEQ, ld32le(pos + 8));
+    st64le(M_ROFF, pos + 16); st64le(M_RLEN, l);
+    return 1;
+  }
+  return 0;
 }
 
 // Event kinds returned by mt_poll
@@ -200,12 +244,14 @@ const EV_SESSION = 7;   // new_session_created
 
 // Wait for the next meaningful event. Service messages are consumed here. Returns an EV_* kind or an error.
 export func mt_poll(timeout_ms, z, z2, z3) {
-  let first = 1;
+  let first = 1; let drops = 0;
   while (1) {
     let have = 0;
     if (ld64le(M_CPOS) != 0) { have = container_next(); if (have < 0) { return have; } }
     if (have == 0) {
-      let r = recv_packet(first ? timeout_ms : 1); first = 0;
+      let r = recv_packet(first ? timeout_ms : 1);
+      if (r == 1) { drops += 1; if (drops >= 16) { return EV_NONE; } continue; }   // replayed / stale / malformed msg_id: ignore, keep waiting
+      first = 0;
       if (r == TG_ERR_TIMEOUT) { return EV_NONE; }
       if (r < 0) { return r; }
       let off = ld64le(M_ROFF); let l = ld64le(M_RLEN);
