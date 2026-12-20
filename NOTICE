@@ -1,0 +1,18 @@
+tg-rl — pure-Rul Telegram MTProto 2.0 client library
+Copyright (c) 2026 tymon5368 / CreditBird. MIT licensed (see LICENSE).
+
+This project is a port to Rul of the open-source MTProto client SDKs below. No Telegram-owned code is
+copied verbatim; protocol behaviour follows the public MTProto documentation (core.telegram.org/mtproto).
+
+  gramjs (https://github.com/gram-js/gramjs) v2.26.22, TL layer 198 — MIT License
+      Main source of the port (same relationship as zca-rl <- zca-js). Used as differential-test reference
+      and for the published RSA public keys / API schema (api.tl, mtproto.tl). Licence text:
+      third_party/GRAMJS-LICENSE.txt
+  gotd/td (https://github.com/gotd/td) — MIT License
+      Cross-check of the auth_key exchange, session and updates (getDifference) behaviour.
+  TDLib (https://github.com/tdlib/td) — Boost Software License 1.0
+      Cross-check only (no code or text copied).
+
+Telegram's published RSA public keys and the fixed 2048-bit DH safe prime are protocol constants.
+Telegram is a trademark of its owner; this project is not affiliated with or endorsed by Telegram.
+Runtime libraries used through FFI (not bundled): libcrypto.so.3 (OpenSSL, Apache-2.0), libc.

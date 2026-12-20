@@ -1,0 +1,194 @@
+module tg_harness;
+cap STDIO|NET|FS_READ|CLOCK|FFI|DIVERGE;
+region mem "tgm.mem" 0 u8 67108864 import;
+region io "tgm.io" 1 u8 67108864 import;
+region aux "tgm.aux" 2 u8 4096 import;
+import tg_crypto::init(0);
+import tg_crypto::ensure(1);
+import tg_crypto::zero_keys(0);
+import tg_crypto::sha1(4);
+import tg_crypto::sha256(4);
+import tg_crypto::sha512(4);
+import tg_crypto::rand(4);
+import tg_crypto::hmac_sha512(4);
+import tg_crypto::pbkdf2_sha512(4);
+import tg_crypto::ige(4);
+import tg_crypto::modexp(4);
+import tg_crypto::modmul(4);
+import tg_crypto::modsub(4);
+import tg_crypto::modadd(4);
+import tg_crypto::bn_mul(4);
+import tg_crypto::bn_sub(4);
+import tg_crypto::be_cmp(4);
+import tg_crypto::pq_factor(4);
+import tg_net::net_init(0);
+import tg_net::net_close(0);
+import tg_net::net_connect(4);
+import tg_net::tp_connect(4);
+import tg_net::unix_now(0);
+import tg_net::msg_id_next(0);
+import tg_auth::auth_exchange(4);
+import tg_auth::auth_out(4);
+import tg_auth::auth_kdf_test(4);
+import tg_auth::dh_g_ok(4);
+import tg_mtproto::mt_cfg(4);
+import tg_mtproto::mt_install(4);
+import tg_mtproto::mt_adopt(4);
+import tg_mtproto::mt_send(4);
+import tg_mtproto::mt_poll(4);
+import tg_mtproto::mt_cur(4);
+import tg_mtproto::mt_flush_acks(4);
+include "prelude.wl";
+
+const ARGT = 0x4100;
+const STAT = 0x4F00;
+const IN_BASE = 0x10000;
+
+func ao(i) { return ld32be(ARGT + i * 8); }
+func al(i) { return ld32be(ARGT + i * 8 + 4); }
+func u32arg(i) { return ld32be(ao(i)); }
+
+func parse_args(base, n) {
+  let p = 0; let k = 0;
+  while (p < n) {
+    if (p + 4 > n) { return TG_ERR_PROTO; }
+    let l = ld32be(base + p);
+    p += 4;
+    if (p + l > n) { return TG_ERR_PROTO; }
+    if (k >= 16) { return TG_ERR_PROTO; }
+    st32be(ARGT + k * 8, base + p);
+    st32be(ARGT + k * 8 + 4, l);
+    p += l; k += 1;
+  }
+  return k;
+}
+func read_all() {
+  let tot = 0;
+  while (1) {
+    if (tot + IN_BASE + 65536 > region_len(mem)) { ensure_mem(tot + IN_BASE + 131072); }
+    let n = sys_read(0, mem, IN_BASE + tot, 65536);
+    if (n <= 0) { break; }
+    tot += n;
+    if (tot > 33554432) { break; }
+  }
+  return tot;
+}
+func emit(status, ooff, olen) {
+  st64le(STAT, status);
+  sys_write(1, mem, STAT, 8);
+  if (olen > 0) { sys_write(1, mem, ooff, olen); }
+  return 0;
+}
+func parse_cmd() {
+  if (sys_argc() < 1) { return -1; }
+  let n = sys_argv(0, mem, 0x4000, 32);
+  let i = 0; let v = 0;
+  while (i < n) { v = v * 10 + (mem[0x4000 + i] - 48); i += 1; }
+  return v;
+}
+
+func cmd_crypto(cmd, out) {
+  let r = 0;
+  if (cmd == 1) { r = sha1(ao(0), al(0), out, 0); return emit(r, out, r < 0 ? 0 : 20); }
+  if (cmd == 2) { r = sha256(ao(0), al(0), out, 0); return emit(r, out, r < 0 ? 0 : 32); }
+  if (cmd == 3) { r = sha512(ao(0), al(0), out, 0); return emit(r, out, r < 0 ? 0 : 64); }
+  if (cmd == 4) { r = ige(1, sp_mk(ao(0), ao(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 5) { r = ige(0, sp_mk(ao(0), ao(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 6) { r = modexp(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 7) { r = pq_factor(ao(0), al(0), out, 0); return emit(r, out, r < 0 ? 0 : 16); }
+  if (cmd == 8) { r = be_cmp(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), 0, 0); return emit(r, out, 0); }
+  if (cmd == 9) { r = bn_sub(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), out, u32arg(2)); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 10) { r = pbkdf2_sha512(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), u32arg(2), out); return emit(r, out, r < 0 ? 0 : 64); }
+  if (cmd == 11) { r = hmac_sha512(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), out, 0); return emit(r, out, r < 0 ? 0 : 64); }
+  if (cmd == 12) { r = rand(out, u32arg(0), 0, 0); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 13) { r = modmul(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 14) { r = bn_mul(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), out, u32arg(2)); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 15) { r = modsub(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 16) { r = modadd(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), sp_mk(ao(2), al(2)), out); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 17) { r = dh_g_ok(u32arg(0), 0, 0, 0); return emit(r, out, 0); }
+  return emit(-999, 0, 0);
+}
+
+// ping -> pong over the encrypted session; resends after bad_server_salt. out: events log (count, kinds...)
+func ping_loop(out) {
+  let body = out + 0x100; let ev = out + 0x200; let cur = out + 0x800;
+  let r = rand(out + 0x80, 8, 0, 0); if (r < 0) { return r; }
+  st32le(body, 0x7abe77ec); cpy(body + 4, out + 0x80, 8);
+  let mid = mt_send(body, 12, 1, 0); if (mid < 0) { return mid; }
+  let n = 0; let tries = 0;
+  while (tries < 1200) {
+    let k = mt_poll(15000, 0, 0, 0);
+    if (k < 0) { return k; }
+    if (k == 0) { return TG_ERR_TIMEOUT; }
+    mem[ev + 8 + n] = k; if (n < 1000) { n += 1; }
+    mt_cur(cur, 0, 0, 0);
+    if (k == 3) {
+      if (ld64le(cur + 32) == mid && ceq(ld64le(cur + 16) + 12, out + 0x80, 8)) { st64le(ev, n); mt_flush_acks(0, 0, 0, 0); return 0; }
+      return TG_ERR_PROTO;
+    }
+    if (k == 4) { mid = mt_send(body, 12, 1, 0); if (mid < 0) { return mid; } }
+    tries += 1;
+  }
+  return TG_ERR_TIMEOUT;
+}
+
+func cmd_net(cmd, out) {
+  let r = 0;
+  if (cmd == 30) { // auth key exchange against a real DC: host(ipv4 str) port(u32) -> auth_key|id|salt|toff
+    r = auth_exchange(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+    if (r < 0) { return emit(r, out, 0); }
+    r = auth_out(out, 0, 0, 0);
+    return emit(0, out, r);
+  }
+  if (cmd == 34 || cmd == 35) {   // 34: real DC (host port) ; 35: preset key (host port key256 salt8)
+    mt_cfg(out + 0x1000, 0x20000, out + 0x30000, 0x20000);
+    if (cmd == 34) {
+      r = auth_exchange(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+      if (r < 0) { return emit(r, out, 0); }
+      mt_adopt(0, 0, 0, 0);
+    } else {
+      r = tp_connect(sp_mk(ao(0), al(0)), u32arg(1), 8000, 0);
+      if (r < 0) { return emit(r, out, 0); }
+      r = mt_install(ao(2), ao(3), 0, 0);
+      if (r < 0) { return emit(r, out, 0); }
+    }
+    r = ping_loop(out);
+    net_close();
+    if (r < 0) { return emit(r, out, 0); }
+    return emit(0, out + 0x200, 8 + ld64le(out + 0x200));
+  }
+  if (cmd == 36) { // exchange, then dump the tg_auth scratch (0x5000..0xA000) so tests can prove secrets are wiped: out = status(8) | dump
+    r = auth_exchange(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+    st64le(out, r);
+    cpy(out + 8, 0x5000, 0x5000);
+    net_close();
+    return emit(0, out, 8 + 0x5000);
+  }
+  if (cmd == 31) { r = auth_kdf_test(ao(0), ao(1), out, 0); return emit(r, out, r < 0 ? 0 : r); }
+  if (cmd == 32) { // connect only: host port -> 0 / error
+    r = tp_connect(sp_mk(ao(0), al(0)), u32arg(1), 8000, 0); net_close(); return emit(r, out, 0);
+  }
+  if (cmd == 33) { // 100 consecutive msg_ids: strictly increasing, divisible by 4 -> returns count of violations; out = first/last id
+    let i = 0; let bad = 0; let prev = 0;
+    while (i < 100) { let id = msg_id_next(); if (id <= prev || (id & 3) != 0) { bad += 1; } prev = id; i += 1; }
+    st64le(out, prev); st64le(out + 8, unix_now());
+    return emit(bad, out, 16);
+  }
+  return emit(-999, 0, 0);
+}
+
+export func main() {
+  init();
+  net_init();
+  let cmd = parse_cmd();
+  let n = read_all();
+  let k = parse_args(IN_BASE, n);
+  if (k < 0) { emit(k, 0, 0); sys_exit(1); return 1; }
+  let out = ((IN_BASE + n + 0x1000) + 15) & -16;
+  if (ensure_mem(out + 0x800000) < 0) { emit(TG_ERR_NOMEM, 0, 0); sys_exit(1); return 1; }
+  let r = 0;
+  if (cmd < 30) { r = cmd_crypto(cmd, out); }
+  else { r = cmd_net(cmd, out); }
+  sys_exit(0);
+  return 0;
+}
