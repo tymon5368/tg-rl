@@ -27,7 +27,7 @@ only read it). Add the range here before using a new address.
 | `0xC400..0xC8FF` | tg_client | client config block `CFGB` (8 x 128 B, `0xC400..0xC7FF`) and the last rpc_error message `RPCMSG` (`0xC840..0xC8BF`) |
 | `0xC900..0xCFFF` | tg_api | M3 state (`AP_*`: output list, event queue, peer buffer, saved sink, dirty flags, message scratch `AP_MW`, locator and name scratch) |
 | `0xD000..0xD0FF` | tg_api | events scratch `AP_EVN 0xD000`, size picks `AP_TMPS 0xD080` |
-| `0xD100..0xD7FF` | tg_api | DC switching: `AP_HOME`, `AP_DCAUTH`, `AP_RI`, `AP_XB` (`0xD400..0xD5FF`), queue-overflow flag `AP_CHOVF 0xD110` and catch-up bookkeeping (`AP_CHWI`, `AP_CHSTALL`, `AP_SWEEPI/W/T` at `0xD118..0xD138`, per-channel flood waits `AP_CHW 0xD140..0xD1BF`), catch-up channel queue `AP_CHQ 0xD600..0xD7FF` (count + 63 ids = 512 B) |
+| `0xD100..0xD7FF` | tg_api | DC switching: `AP_HOME`, `AP_DCAUTH`, `AP_RI`, `AP_XB` (`0xD400..0xD5FF`), queue-overflow flag `AP_CHOVF 0xD110` and catch-up bookkeeping (`AP_CHSTALL`, `AP_SWEEPI` at `0xD118..0xD138`, `AP_SWEEPT` = consecutive-5xx counter of the sweep channel, `AP_CHW 0xD140` = one account-wide unix time before which no `getChannelDifference` is sent), catch-up channel queue `AP_CHQ 0xD600..0xD7FF` (count + 63 ids = 512 B) |
 | `0xD800..0xDAFF` | tg_client | host buffer `HOSTB 0xD800`, host override `HOVB 0xD840` (<= 64 B), key scratch `AKTMP 0xD900`, current-event copy `CL_CUR 0xDA40` |
 | `0xDB00..0xDB9F` | tg_session | session file state (`SS_*`) |
 | `0xDC00..0xDC3F` | tg_qr | QR encoder state |

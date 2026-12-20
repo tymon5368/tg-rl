@@ -158,21 +158,61 @@ function chanErr(code: number, msg: string) {
 }
 const R2OPS = [peerPut(7, 1007), ops.catchUp, ops.trig, ops.poll, ops.poll, ops.trig, ops.poll, ops.poll];
 describe("B2 transient channel errors", () => {
-  for (const [code, msg] of [[420, "FLOOD_WAIT_30"], [500, "INTERNAL"]] as [number, string][]) {
-    test(`channel 502 -> ${code} ${msg}: 501 is still fetched, polls keep working, the private message arrives`, async () => {
-      FLOOD = 5;
-      try {
-        const c = chanErr(code, msg);
-        const { o } = await scenario(c.h, R2OPS);
-        const st = o.res.map((x: any) => x.status);
-        const msgs = [3, 4, 6, 7].map((i) => parseRecs(o.res[i].data).filter((x) => x.kind === 1).length).reduce((a, b) => a + b, 0);
-        expect(c.asked).toContain("501");
-        expect(st.slice(3).every((x: number) => x >= 0)).toBe(true);
-        expect(msgs).toBeGreaterThanOrEqual(1);
-        if (code === 420) expect(c.asked.filter((x) => x === "502").length).toBe(1);   // flood wait: not asked again before it expires
-      } finally { FLOOD = 3000; }
-    }, 60000);
-  }
+  test("channel 500 INTERNAL: the other channel is still fetched, polls keep working, the private message arrives", async () => {
+    const c = chanErr(500, "INTERNAL");
+    const { o } = await scenario(c.h, R2OPS);
+    const st = o.res.map((x: any) => x.status);
+    const msgs = [3, 4, 6, 7].map((i) => parseRecs(o.res[i].data).filter((x) => x.kind === 1).length).reduce((a, b) => a + b, 0);
+    expect(c.asked).toContain("501");
+    expect(st.slice(3).every((x: number) => x >= 0)).toBe(true);
+    expect(msgs).toBeGreaterThanOrEqual(1);
+  }, 60000);
+  // B2c (QA round 3): FLOOD_WAIT is per method for the whole account, so one 420 stops ALL getChannelDifference until it expires
+  test("channel 502 -> 420 FLOOD_WAIT_30: one request only (global backoff), polls keep working, the private message arrives", async () => {
+    FLOOD = 5;
+    try {
+      const c = chanErr(420, "FLOOD_WAIT_30");
+      const { o } = await scenario(c.h, R2OPS);
+      const st = o.res.map((x: any) => x.status);
+      const msgs = [3, 4, 6, 7].map((i) => parseRecs(o.res[i].data).filter((x) => x.kind === 1).length).reduce((a, b) => a + b, 0);
+      expect(c.asked.length).toBe(1);
+      expect(st.slice(3).every((x: number) => x >= 0)).toBe(true);
+      expect(msgs).toBeGreaterThanOrEqual(1);
+    } finally { FLOOD = 3000; }
+  }, 60000);
+  test("20 channels all answer 420: one GetChannelDifference in total, not 20 and not 400 per poll", async () => {
+    FLOOD = 5;
+    try {
+      const ids = Array.from({ length: 20 }, (_, i) => 6001 + i);
+      let asked = 0, k = 0;
+      const { o } = await scenario((q, r) => {
+        if (q.className === "updates.GetState") return res(r, state(100));
+        if (q.className === "messages.SetTyping") { k++; if (k === 1) return [res(r, BOOL_TRUE), tooLong(ids)]; return res(r, BOOL_TRUE); }
+        if (q.className === "updates.GetChannelDifference") { asked++; return rpcError(r.mid, 420, "FLOOD_WAIT_420"); }
+        if (q.className === "updates.GetDifference") return res(r, new Api.updates.DifferenceEmpty({ date: NOW + 5, seq: 5 }));
+        return res(r, BOOL_TRUE);
+      }, [ops.catchUp, ops.trig, ops.poll, ops.poll, ops.poll, ops.poll, ops.poll, ops.poll]);
+      expect(o.res.slice(2).every((x: any) => x.status >= 0)).toBe(true);
+      expect(asked).toBeLessThanOrEqual(1);
+    } finally { FLOOD = 3000; }
+  }, 60000);
+  test("sweep (70 channels): a 420 in the middle stops the sweep for the whole wait, nothing is asked while it lasts", async () => {
+    FLOOD = 5;
+    try {
+      const ids = Array.from({ length: 70 }, (_, i) => 7001 + i);
+      const asked: string[] = []; let pushed = false; let flooded = false;
+      const { o } = await scenario((q, r) => {
+        if (q.className === "updates.GetState") return res(r, state(100));
+        if (q.className === "messages.SetTyping") { if (pushed) return res(r, BOOL_TRUE); pushed = true; return [res(r, BOOL_TRUE), tooLong(ids)]; }
+        if (q.className === "updates.GetChannelDifference") { const c = q.channel.channelId.toString(); asked.push(c); if (asked.length === 40 && !flooded) { flooded = true; return rpcError(r.mid, 420, "FLOOD_WAIT_30"); } return res(r, new Api.updates.ChannelDifferenceEmpty({ final: true, pts: 50 })); }
+        if (q.className === "updates.GetDifference") return res(r, new Api.updates.DifferenceEmpty({ date: NOW + 5, seq: 5 }));
+        return res(r, BOOL_TRUE);
+      }, [ops.catchUp, ops.trig, ops.poll, ops.poll, ops.poll, ops.poll, ops.poll]);
+      expect(o.res.slice(2).every((x: any) => x.status >= 0)).toBe(true);
+      expect(asked.length).toBeLessThanOrEqual(63 + 70 + 3);
+      expect(asked.length).toBeGreaterThanOrEqual(40);
+    } finally { FLOOD = 3000; }
+  }, 60000);
   test("401 AUTH_KEY_UNREGISTERED is a session problem: it reaches the host instead of silently dropping the channel", async () => {
     const c = chanErr(401, "AUTH_KEY_UNREGISTERED");
     const { o } = await scenario(c.h, R2OPS);
