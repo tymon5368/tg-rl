@@ -568,6 +568,7 @@ func cmd_api(cmd, out) {
     else if (op == 42) { st = ap_add_member(i64a(p + 1), i64a(p + 2), 0, 0); }
     else if (op == 43) { st = ap_remove_member(i64a(p + 1), i64a(p + 2), 0, 0); }
     else if (op == 44) { st = ap_delete_history(i64a(p + 1), i64a(p + 2), i64a(p + 3), 0); }
+    else if (op == 45) { st = ld64le(0xE010); }     // self user id (from the session)
     else { st = -999; }
     let list = op == 1 || op == 2 || op == 3 || op == 24 || op == 30 || op == 34 || op == 35 || op == 36 || op == 37 || op == 38;
     if (list && st > 0) { bl = st; cpy(pl, ap_ob(0, 0, 0, 0), bl); }

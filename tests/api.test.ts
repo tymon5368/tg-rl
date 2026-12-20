@@ -54,6 +54,24 @@ describe("dialogs and history", () => {
     });
     expect(seen[0].className).toBe("messages.GetDialogs"); expect(seen[0].limit).toBe(20);
   }, 30000);
+
+  T("getDialogs with a large result (60 dialogs) leaves the harness/API state intact for the next ops", async () => {
+    const N = 60;
+    const h: Handler = (r) => {
+      const res = new Api.messages.Dialogs({
+        dialogs: Array.from({ length: N }, (_, i) => new Api.Dialog({ peer: pu(100 + i), topMessage: 500 + i, readInboxMaxId: 3, readOutboxMaxId: 4, unreadCount: 1, unreadMentionsCount: 0, unreadReactionsCount: 0, notifySettings: new Api.PeerNotifySettings({}) })),
+        messages: Array.from({ length: N }, (_, i) => msg(500 + i, pu(100 + i), "tin nhắn số " + i + " ".repeat(20) + "x".repeat(30), { fromId: pu(100 + i) })),
+        chats: [], users: Array.from({ length: N }, (_, i) => user(100 + i, "Người dùng số " + i + " họ tên dài", { username: "user_name_" + i })),
+      });
+      return [rpcResult(r.mid, ser(res))];
+    };
+    await withDc(h, async (port, key, salt) => {
+      const r = await apiRunAsync(base(port, key, salt), [{ op: 1, a: i64(100), b: i64(0), c: i64(0), d: i64(0) }, { op: 22 }, { op: 22 }]);
+      expect(r.status).toBe(0);
+      expect(r.res[0].status).toBeGreaterThan(11000);
+      expect(r.res[1].status).toBe(0); expect(r.res[2].status).toBe(0);
+    });
+  }, 30000);
 });
 
 // ---- helpers for scripted runs ----
