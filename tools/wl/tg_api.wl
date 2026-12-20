@@ -14,6 +14,10 @@ import tg_client::cl_uq_lost(4);
 import tg_client::cl_decode(4);
 import tg_client::cl_pump(4);
 import tg_client::cl_save(4);
+import tg_client::cl_home(4);
+import tg_client::cl_dc(4);
+import tg_client::cl_connect(4);
+import tg_client::cl_close(4);
 import tg_tl::tl_decode(4);
 import tg_tl::tl_count(4);
 import tg_tl::tp_kind(4);
@@ -791,13 +795,30 @@ func proc_updates(r) {
 }
 
 // ---- RPC helper ----
-func api_rpc(len) {
+// DC switching (media on another DC): API calls other than file download always run on the home DC
+const CL_RPCCODE = 0xC260; const CL_RPCARG = 0xC268;
+const AP_HOME = 0xD100; const AP_DCAUTH = 0xD108; const AP_RI = 0xD200; const AP_XB = 0xD400;
+func home_dc() {
+  let h = cl_home(0 - 1, 0, 0, 0);
+  if (h < 1) { h = ld64le(AP_HOME); if (h < 1) { h = cl_dc(0, 0, 0, 0); st64le(AP_HOME, h); } }
+  return h;
+}
+func rpc_raw(len) {
   if (len < 0) { return len; }
   let r = cl_call(ld64le(CL_REQ), len, 30000, 0);
   if (r < 0) { return r; }
   let d = cl_decode(0, 0, 0, 0);
   if (d < 0) { return d; }
   return d;
+}
+func api_rpc(len) {
+  if (len < 0) { return len; }
+  let h = home_dc(); let c = cl_dc(0, 0, 0, 0);
+  if (h >= 1 && c != h) {
+    cl_close(0, 0, 0, 0);
+    let rc = cl_connect(h, 0, 0, 0); if (rc < 0) { return rc; }
+  }
+  return rpc_raw(len);
 }
 // process the Updates returned by an RPC (send/edit/forward/...) into the event queue
 func proc_result() {
@@ -1165,5 +1186,315 @@ export func ap_mute(dialog, mute_until, z, z1) {
   w_u32(M_account_updateNotifySettings); w_u32(C_inputNotifyPeer); w_input_peer(dialog);
   w_u32(C_inputPeerNotifySettings); w_u32(4); w_u32(mute_until);
   let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  return 0;
+}
+
+// ======================= media download / upload =======================
+// switch the connection to `dc` (authorizing it with auth.exportAuthorization/importAuthorization from the home DC when needed)
+func ensure_dc(dc) {
+  if (dc < 1 || dc > 5) { return TG_ERR_ARG; }
+  if (cl_dc(0, 0, 0, 0) == dc) { return 0; }
+  let home = home_dc(); let r = 0;
+  if (dc == home || ((ld64le(AP_DCAUTH) >> dc) & 1) != 0) {
+    cl_close(0, 0, 0, 0);
+    return cl_connect(dc, 0, 0, 0);
+  }
+  if (cl_dc(0, 0, 0, 0) != home) { cl_close(0, 0, 0, 0); r = cl_connect(home, 0, 0, 0); if (r < 0) { return r; } }
+  let b = rq_begin();
+  w_u32(M_auth_exportAuthorization); w_u32(dc);
+  r = rpc_raw(w_done(b)); if (r < 0) { return r; }
+  if (tid(0) != C_auth_exportedAuthorization) { return TG_ERR_PROTO; }
+  let xid = gL(0, F_auth_exportedAuthorization_id, 0);
+  let sp = tS(tf(0, F_auth_exportedAuthorization_bytes));
+  let n = sp_len(sp); if (n < 1 || n > 480) { return TG_ERR_PROTO; }
+  cpy(AP_XB, sp_off(sp), n);
+  cl_close(0, 0, 0, 0);
+  r = cl_connect(dc, 0, 0, 0); if (r < 0) { zero(AP_XB, 512); return r; }
+  b = rq_begin();
+  w_u32(M_auth_importAuthorization); w_i64(xid); w_bytes(AP_XB, n);
+  r = rpc_raw(w_done(b));
+  zero(AP_XB, 512);
+  if (r < 0) { return r; }
+  st64le(AP_DCAUTH, ld64le(AP_DCAUTH) | (1 << dc));
+  return 0;
+}
+// download one chunk of a photo/document. loc = locator blob (see loc_make). Output at ap_ob(): [n][0] + n data bytes (n == 0: end of file).
+// FILE_MIGRATE_X is followed automatically; FILE_REFERENCE_EXPIRED comes back as an RPC error (re-fetch the message to refresh the locator).
+export func ap_file_chunk(loc_off, loc_len, offset, limit) {
+  if (loc_len < 24 || loc_len > 280) { return TG_ERR_ARG; }
+  if (limit < 1 || limit > 524288 || offset < 0) { return TG_ERR_ARG; }
+  let kind = mem[loc_off]; let dc = mem[loc_off + 1];
+  if (kind != 1 && kind != 2) { return TG_ERR_ARG; }
+  if (mem[loc_off + 7] > 250 || mem[loc_off + 2] > 4) { return TG_ERR_ARG; }
+  let tries = 0; let r = 0;
+  while (tries < 3) {
+    r = ensure_dc(dc); if (r < 0) { return r; }
+    let b = rq_begin();
+    w_u32(M_upload_getFile); w_u32(1);
+    w_u32(kind == 1 ? C_inputPhotoFileLocation : C_inputDocumentFileLocation);
+    w_i64(ld64le(loc_off + 8)); w_i64(ld64le(loc_off + 16)); w_bytes(loc_off + 24, mem[loc_off + 7]); w_bytes(loc_off + 3, mem[loc_off + 2]);
+    w_i64(offset); w_u32(limit);
+    r = rpc_raw(w_done(b));
+    if (r == TG_ERR_RPC && ld64le(CL_RPCCODE) == 303) {
+      let nd = ld64le(CL_RPCARG); if (nd < 1 || nd > 5) { return r; }
+      dc = nd; tries += 1; continue;
+    }
+    if (r < 0) { return r; }
+    if (tid(0) != C_upload_file) { return TG_ERR_UNSUPPORTED; }
+    let sp = tS(tf(0, F_upload_file_bytes)); let n = sp_len(sp);
+    let ob = ld64le(AP_OBB);
+    if (n > limit || n + 16 > OB_SZ) { return TG_ERR_TOO_BIG; }
+    st64le(ob, n); st64le(ob + 8, 0); cpy(ob + 16, sp_off(sp), n);
+    return 16 + n;
+  }
+  return TG_ERR_RPC;
+}
+// upload one part of a file on the home DC. total_big = (total_parts << 1) | big (big files: > 10 MiB, use saveBigFilePart)
+export func ap_up_part(file_id, part_no, total_big, data_span) {
+  let n = sp_len(data_span); let big = total_big & 1;
+  if (n < 1 || n > 524288 || part_no < 0 || part_no > 3999) { return TG_ERR_ARG; }
+  let b = rq_begin();
+  if (big != 0) { w_u32(M_upload_saveBigFilePart); w_i64(file_id); w_u32(part_no); w_u32(total_big >> 1); }
+  else { w_u32(M_upload_saveFilePart); w_i64(file_id); w_u32(part_no); }
+  w_bytes(sp_off(data_span), n);
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  if (tid(0) != 0x997275b5) { return TG_ERR_PROTO; }
+  return 0;
+}
+// non-negative integer -> IEEE-754 double bits
+func i2f64(n) {
+  if (n <= 0) { return 0; }
+  let p = 0; let t = n; while (t > 1) { t = t >> 1; p += 1; }
+  let m = p <= 52 ? ((n << (52 - p)) & 0xFFFFFFFFFFFFF) : ((n >> (p - 52)) & 0xFFFFFFFFFFFFF);
+  return ((p + 1023) << 52) | m;
+}
+// descriptor words (i64 LE at d): 0 file_id 1 parts 2 big 3 kind 4 w 5 h 6 duration_s 7 flags 8/9 name(abs off,len) 10/11 mime 12/13 caption
+// kind: 1 photo 2 file 3 voice 4 audio 5 video 6 animation(gif) 7 sticker 8 round video
+func w_input_file(d) {
+  let nl = ld64le(d + 72);
+  if (ld64le(d + 16) != 0) { w_u32(C_inputFileBig); w_i64(ld64le(d)); w_u32(ld64le(d + 8)); }
+  else { w_u32(C_inputFile); w_i64(ld64le(d)); w_u32(ld64le(d + 8)); }
+  if (nl > 0) { w_bytes(ld64le(d + 64), nl); } else { w_bytes(AP_XB, 0); }
+  if (ld64le(d + 16) == 0) { w_bytes(AP_XB, 0); }
+  return 0;
+}
+func w_doc_attrs(d) {
+  let kind = ld64le(d + 24); let nl = ld64le(d + 72); let n = 0;
+  let isv = kind == 5 || kind == 6 || kind == 8;
+  if (isv) { n += 1; } if (kind == 6) { n += 1; } if (kind == 3 || kind == 4) { n += 1; } if (kind == 7) { n += 1; }
+  let has_name = nl > 0 && kind != 3; if (has_name) { n += 1; }
+  w_u32(0x1cb5c415); w_u32(n);
+  if (isv) {
+    w_u32(C_documentAttributeVideo); w_u32((kind == 8 ? 1 : 0) | (kind != 6 ? 2 : 0));
+    w_i64(i2f64(ld64le(d + 48))); w_u32(ld64le(d + 32)); w_u32(ld64le(d + 40));
+  }
+  if (kind == 6) { w_u32(C_documentAttributeAnimated); }
+  if (kind == 3 || kind == 4) { w_u32(C_documentAttributeAudio); w_u32(kind == 3 ? 1024 : 0); w_u32(ld64le(d + 48)); }
+  if (kind == 7) { w_u32(C_documentAttributeSticker); w_u32(0); w_bytes(AP_XB, 0); w_u32(C_inputStickerSetEmpty); }
+  if (has_name) { w_u32(C_documentAttributeFilename); w_bytes(ld64le(d + 64), nl); }
+  return 0;
+}
+export func ap_send_media(dialog, desc_off, reply_to, flags) {
+  let d = desc_off; let kind = ld64le(d + 24);
+  if (kind < 1 || kind > 8 || ld64le(d + 8) < 1) { return TG_ERR_ARG; }
+  zero(AP_XB, 8);
+  let rid = new_random();
+  let fl = 0; if ((ld64le(d + 56) & 1) != 0 || (flags & 1) != 0) { fl |= 32; } if (reply_to != 0) { fl |= 1; }
+  let b = rq_begin();
+  w_u32(M_messages_sendMedia); w_u32(fl); w_input_peer(dialog);
+  if (reply_to != 0) { w_u32(C_inputReplyToMessage); w_u32(0); w_u32(reply_to); }
+  let spoiler = (ld64le(d + 56) & 2) != 0;
+  if (kind == 1) {
+    w_u32(C_inputMediaUploadedPhoto); w_u32(spoiler ? 4 : 0); w_input_file(d);
+  } else {
+    let df = 0; if (kind == 2) { df |= 16; } if (spoiler) { df |= 32; }
+    w_u32(C_inputMediaUploadedDocument); w_u32(df); w_input_file(d);
+    let ml = ld64le(d + 88);
+    if (ml > 0) { w_bytes(ld64le(d + 80), ml); } else { w_bytes(AP_XB, 0); }
+    w_doc_attrs(d);
+  }
+  let cl = ld64le(d + 104);
+  if (cl > 0) { w_bytes(ld64le(d + 96), cl); } else { w_bytes(AP_XB, 0); }
+  w_i64(rid);
+  return finish_send(api_rpc(w_done(b)));
+}
+
+// ======================= contacts / groups / channels =======================
+func gsp(r, f) { let c = tf(r, f); if (c < 0) { return 0; } return tS(c); }
+func w_input_chan_or_chat_user(uid) { w_input_user(uid); return 0; }
+// contacts: PEER records for every contact
+export func ap_contacts(z, z1, z2, z3) {
+  let b = rq_begin();
+  w_u32(M_contacts_getContacts); w_i64(0);
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  ob_begin();
+  if (tid(0) == C_contacts_contacts) { harvest(tf(0, F_contacts_contacts_users), 0 - 1, 0); }
+  return ob_finish();
+}
+// resolve @username -> PEER record(s)
+export func ap_resolve(name_span, z, z1, z2) {
+  let n = sp_len(name_span); if (n < 1 || n > 64) { return TG_ERR_ARG; }
+  let b = rq_begin();
+  w_u32(M_contacts_resolveUsername); w_u32(0); w_bytes(sp_off(name_span), n);
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  ob_begin();
+  if (tid(0) == C_contacts_resolvedPeer) { harvest(tf(0, F_contacts_resolvedPeer_users), tf(0, F_contacts_resolvedPeer_chats), 0); }
+  return ob_finish();
+}
+export func ap_search_contacts(q_span, limit, z, z1) {
+  let n = sp_len(q_span); if (n < 1 || n > 128 || limit < 1 || limit > 100) { return TG_ERR_ARG; }
+  let b = rq_begin();
+  w_u32(M_contacts_search); w_bytes(sp_off(q_span), n); w_u32(limit);
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  ob_begin();
+  if (tid(0) == C_contacts_found) { harvest(tf(0, F_contacts_found_users), tf(0, F_contacts_found_chats), 0); }
+  return ob_finish();
+}
+// kind 23 PEER_FULL: 0 dialog 1/2 about 3 participants 4 admins 5 pinned_msg_id 6 linked_chat 7 slowmode_s 8 common_chats 9 ttl_period 10 kicked 11 flags(1 can_view_participants) 12 online
+func peer_full_rec(dialog, fc) {
+  let p = rec_open(23, 13); if (p < 0) { return 0; }
+  rec_w(p, 0, dialog);
+  let id = tid(fc);
+  if (id == C_channelFull) {
+    rec_strw(p, 1, sp_off(gsp(fc, F_channelFull_about)), sp_len(gsp(fc, F_channelFull_about)));
+    rec_w(p, 3, gI(fc, F_channelFull_participants_count, 0)); rec_w(p, 4, gI(fc, F_channelFull_admins_count, 0));
+    rec_w(p, 5, gI(fc, F_channelFull_pinned_msg_id, 0)); rec_w(p, 6, gL(fc, F_channelFull_linked_chat_id, 0));
+    rec_w(p, 7, gI(fc, F_channelFull_slowmode_seconds, 0)); rec_w(p, 10, gI(fc, F_channelFull_kicked_count, 0));
+    rec_w(p, 11, hb(fc, F_channelFull_can_view_participants)); rec_w(p, 12, gI(fc, F_channelFull_online_count, 0));
+  } else if (id == C_chatFull) {
+    rec_strw(p, 1, sp_off(gsp(fc, F_chatFull_about)), sp_len(gsp(fc, F_chatFull_about)));
+    rec_w(p, 5, gI(fc, F_chatFull_pinned_msg_id, 0));
+    let pv = tf(fc, F_chatFull_participants);
+    if (pv >= 0 && tid(pv) == C_chatParticipants) { let v = tf(pv, F_chatParticipants_participants); if (v >= 0) { rec_w(p, 3, tcnt(v)); } }
+  } else if (id == C_userFull) {
+    rec_strw(p, 1, sp_off(gsp(fc, F_userFull_about)), sp_len(gsp(fc, F_userFull_about)));
+    rec_w(p, 5, gI(fc, F_userFull_pinned_msg_id, 0)); rec_w(p, 8, gI(fc, F_userFull_common_chats_count, 0)); rec_w(p, 9, gI(fc, F_userFull_ttl_period, 0));
+  }
+  rec_close(p);
+  return 1;
+}
+export func ap_peer_info(dialog, z, z1, z2) {
+  let b = rq_begin(); let fc = 0 - 1; let us = 0 - 1; let ch = 0 - 1;
+  if (did_is_user(dialog)) { w_u32(M_users_getFullUser); w_input_user(dialog); }
+  else if (did_is_channel(dialog)) { w_u32(M_channels_getFullChannel); w_input_channel(did_channel(dialog)); }
+  else { w_u32(M_messages_getFullChat); w_i64(did_chat(dialog)); }
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  ob_begin();
+  if (tid(0) == C_users_userFull) { fc = tf(0, F_users_userFull_full_user); us = tf(0, F_users_userFull_users); ch = tf(0, F_users_userFull_chats); }
+  else if (tid(0) == C_messages_chatFull) { fc = tf(0, F_messages_chatFull_full_chat); us = tf(0, F_messages_chatFull_users); ch = tf(0, F_messages_chatFull_chats); }
+  else { return TG_ERR_PROTO; }
+  harvest(us, ch, 0);
+  if (fc >= 0) { peer_full_rec(dialog, fc); }
+  return ob_finish();
+}
+// kind 24 MEMBER: 0 dialog 1 user_id 2 role(1 member 2 creator 3 admin 4 banned 5 left 6 self) 3 inviter 4 date
+func member_rec(dialog, uid, rd, inviter) {
+  let p = rec_open(24, 5); if (p < 0) { return 0; }
+  rec_w(p, 0, dialog); rec_w(p, 1, uid); rec_w(p, 2, rd & 255); rec_w(p, 3, inviter); rec_w(p, 4, rd >> 8);
+  rec_close(p); return 1;
+}
+func peer_uid(pr) { if (pr >= 0 && tid(pr) == C_peerUser) { return gL(pr, F_peerUser_user_id, 0); } return 0; }
+func channel_members(dialog, vec) {
+  if (vec < 0) { return 0; }
+  let c = vec + 1; let i = 0; let cnt = tcnt(vec);
+  while (i < cnt) {
+    let id = tid(c);
+    if (id == C_channelParticipant) { member_rec(dialog, gL(c, F_channelParticipant_user_id, 0), (1) | ((gI(c, F_channelParticipant_date, 0)) << 8), 0); }
+    else if (id == C_channelParticipantSelf) { member_rec(dialog, gL(c, F_channelParticipantSelf_user_id, 0), (6) | ((gI(c, F_channelParticipantSelf_date, 0)) << 8), gL(c, F_channelParticipantSelf_inviter_id, 0)); }
+    else if (id == C_channelParticipantCreator) { member_rec(dialog, gL(c, F_channelParticipantCreator_user_id, 0), (2) | ((0) << 8), 0); }
+    else if (id == C_channelParticipantAdmin) { member_rec(dialog, gL(c, F_channelParticipantAdmin_user_id, 0), (3) | ((gI(c, F_channelParticipantAdmin_date, 0)) << 8), gL(c, F_channelParticipantAdmin_inviter_id, 0)); }
+    else if (id == C_channelParticipantBanned) { member_rec(dialog, peer_uid(tf(c, F_channelParticipantBanned_peer)), (hb(c, F_channelParticipantBanned_left) ? 5 : 4) | ((gI(c, F_channelParticipantBanned_date, 0)) << 8), gL(c, F_channelParticipantBanned_kicked_by, 0)); }
+    else if (id == C_channelParticipantLeft) { member_rec(dialog, peer_uid(tf(c, F_channelParticipantLeft_peer)), (5) | ((0) << 8), 0); }
+    c = tnx(c); i += 1;
+  }
+  return 0;
+}
+func chat_members(dialog, vec) {
+  if (vec < 0) { return 0; }
+  let c = vec + 1; let i = 0; let cnt = tcnt(vec);
+  while (i < cnt) {
+    let id = tid(c);
+    if (id == C_chatParticipant) { member_rec(dialog, gL(c, F_chatParticipant_user_id, 0), (1) | ((gI(c, F_chatParticipant_date, 0)) << 8), gL(c, F_chatParticipant_inviter_id, 0)); }
+    else if (id == C_chatParticipantCreator) { member_rec(dialog, gL(c, F_chatParticipantCreator_user_id, 0), (2) | ((0) << 8), 0); }
+    else if (id == C_chatParticipantAdmin) { member_rec(dialog, gL(c, F_chatParticipantAdmin_user_id, 0), (3) | ((gI(c, F_chatParticipantAdmin_date, 0)) << 8), gL(c, F_chatParticipantAdmin_inviter_id, 0)); }
+    c = tnx(c); i += 1;
+  }
+  return 0;
+}
+export func ap_members(dialog, offset, limit, z) {
+  if (did_is_user(dialog)) { return TG_ERR_ARG; }
+  if (limit < 1 || limit > 200) { limit = 200; }
+  let b = rq_begin();
+  if (did_is_channel(dialog)) {
+    w_u32(M_channels_getParticipants); w_input_channel(did_channel(dialog)); w_u32(C_channelParticipantsRecent); w_u32(offset); w_u32(limit); w_i64(0);
+  } else { w_u32(M_messages_getFullChat); w_i64(did_chat(dialog)); }
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  ob_begin();
+  if (tid(0) == C_channels_channelParticipants) {
+    harvest(tf(0, F_channels_channelParticipants_users), tf(0, F_channels_channelParticipants_chats), 0);
+    channel_members(dialog, tf(0, F_channels_channelParticipants_participants));
+  } else if (tid(0) == C_messages_chatFull) {
+    harvest(tf(0, F_messages_chatFull_users), tf(0, F_messages_chatFull_chats), 0);
+    let fc = tf(0, F_messages_chatFull_full_chat);
+    let pv = fc >= 0 ? tf(fc, F_chatFull_participants) : 0 - 1;
+    if (pv >= 0 && tid(pv) == C_chatParticipants) { chat_members(dialog, tf(pv, F_chatParticipants_participants)); }
+  } else { return TG_ERR_PROTO; }
+  return ob_finish();
+}
+export func ap_join(dialog, z, z1, z2) {
+  if (did_is_channel(dialog) == 0) { return TG_ERR_ARG; }
+  let b = rq_begin(); w_u32(M_channels_joinChannel); w_input_channel(did_channel(dialog));
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  proc_result(); return 0;
+}
+export func ap_leave(dialog, z, z1, z2) {
+  let b = rq_begin();
+  if (did_is_channel(dialog)) { w_u32(M_channels_leaveChannel); w_input_channel(did_channel(dialog)); }
+  else if (did_is_user(dialog)) { return TG_ERR_ARG; }
+  else { w_u32(M_messages_deleteChatUser); w_u32(0); w_i64(did_chat(dialog)); w_u32(C_inputUserSelf); }
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  proc_result(); return 0;
+}
+export func ap_chat_title(dialog, title_span, z, z1) {
+  let n = sp_len(title_span); if (n < 1 || n > 128 || did_is_user(dialog)) { return TG_ERR_ARG; }
+  let b = rq_begin();
+  if (did_is_channel(dialog)) { w_u32(M_channels_editTitle); w_input_channel(did_channel(dialog)); }
+  else { w_u32(M_messages_editChatTitle); w_i64(did_chat(dialog)); }
+  w_bytes(sp_off(title_span), n);
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  proc_result(); return 0;
+}
+export func ap_add_member(dialog, user_id, z, z1) {
+  let b = rq_begin();
+  if (did_is_channel(dialog)) { w_u32(M_channels_inviteToChannel); w_input_channel(did_channel(dialog)); w_u32(0x1cb5c415); w_u32(1); w_input_user(user_id); }
+  else if (did_is_user(dialog)) { return TG_ERR_ARG; }
+  else { w_u32(M_messages_addChatUser); w_i64(did_chat(dialog)); w_input_user(user_id); w_u32(100); }
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  return 0;
+}
+export func ap_remove_member(dialog, user_id, z, z1) {
+  let b = rq_begin();
+  if (did_is_channel(dialog)) {
+    w_u32(M_channels_editBanned); w_input_channel(did_channel(dialog));
+    w_u32(C_inputPeerUser); w_i64(user_id); let a = pr_get(user_id); w_i64(a == 0 ? 0 : ld64le(a + 8));
+    w_u32(C_chatBannedRights); w_u32(1); w_u32(0);
+  } else if (did_is_user(dialog)) { return TG_ERR_ARG; }
+  else { w_u32(M_messages_deleteChatUser); w_u32(0); w_i64(did_chat(dialog)); w_input_user(user_id); }
+  let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+  proc_result(); return 0;
+}
+// clear / delete a (non-channel) chat history. flags: 1 just_clear, 2 revoke for everybody. Loops until the server reports no more.
+export func ap_delete_history(dialog, flags, max_id, z) {
+  if (did_is_channel(dialog)) { return TG_ERR_UNSUPPORTED; }
+  let i = 0;
+  while (i < 20) {
+    let fl = 0; if ((flags & 1) != 0) { fl |= 1; } if ((flags & 2) != 0) { fl |= 2; }
+    let b = rq_begin();
+    w_u32(M_messages_deleteHistory); w_u32(fl); w_input_peer(dialog); w_u32(max_id);
+    let r = api_rpc(w_done(b)); if (r < 0) { return r; }
+    affected(0);
+    if (tid(0) != C_messages_affectedHistory || gI(0, F_messages_affectedHistory_offset, 0) <= 0) { return 0; }
+    i += 1;
+  }
   return 0;
 }

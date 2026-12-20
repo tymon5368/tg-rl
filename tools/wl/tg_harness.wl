@@ -125,6 +125,20 @@ import tg_api::ap_mark_read(4);
 import tg_api::ap_typing(4);
 import tg_api::ap_pin(4);
 import tg_api::ap_mute(4);
+import tg_api::ap_file_chunk(4);
+import tg_api::ap_up_part(4);
+import tg_api::ap_send_media(4);
+import tg_api::ap_contacts(4);
+import tg_api::ap_resolve(4);
+import tg_api::ap_search_contacts(4);
+import tg_api::ap_peer_info(4);
+import tg_api::ap_members(4);
+import tg_api::ap_join(4);
+import tg_api::ap_leave(4);
+import tg_api::ap_chat_title(4);
+import tg_api::ap_add_member(4);
+import tg_api::ap_remove_member(4);
+import tg_api::ap_delete_history(4);
 include "prelude.wl";
 
 const ARGT = 0x4100;
@@ -526,8 +540,27 @@ func cmd_api(cmd, out) {
     else if (op == 26) { st64le(0xE010, i64a(p + 1)); }
     else if (op == 27) { st = ap_state_clear(0, 0, 0, 0); }
     else if (op == 28) { st = cl_home(i64a(p + 1), 0, 0, 0); }
+    else if (op == 29) { st = cl_key_set(i64a(p + 1), ao(p + 2), 0, 0); }
+    else if (op == 30) { st = ap_file_chunk(ao(p + 1), al(p + 1), i64a(p + 2), i64a(p + 3)); }
+    else if (op == 31) { st = ap_up_part(i64a(p + 1), i64a(p + 2), i64a(p + 3), sp_mk(ao(p + 4), al(p + 4))); }
+    else if (op == 32) {
+      let dsc = out + 0x5F0000; cpy(dsc, ao(p + 2), 112);
+      st64le(dsc + 64, ld64le(dsc + 64) + ao(p + 3)); st64le(dsc + 80, ld64le(dsc + 80) + ao(p + 3)); st64le(dsc + 96, ld64le(dsc + 96) + ao(p + 3));
+      st = ap_send_media(i64a(p + 1), dsc, i64a(p + 4), 0);
+    }
+    else if (op == 34) { st = ap_contacts(0, 0, 0, 0); }
+    else if (op == 35) { st = ap_resolve(sp_mk(ao(p + 1), al(p + 1)), 0, 0, 0); }
+    else if (op == 36) { st = ap_search_contacts(sp_mk(ao(p + 1), al(p + 1)), i64a(p + 2), 0, 0); }
+    else if (op == 37) { st = ap_peer_info(i64a(p + 1), 0, 0, 0); }
+    else if (op == 38) { st = ap_members(i64a(p + 1), i64a(p + 2), i64a(p + 3), 0); }
+    else if (op == 39) { st = ap_join(i64a(p + 1), 0, 0, 0); }
+    else if (op == 40) { st = ap_leave(i64a(p + 1), 0, 0, 0); }
+    else if (op == 41) { st = ap_chat_title(i64a(p + 1), sp_mk(ao(p + 2), al(p + 2)), 0, 0); }
+    else if (op == 42) { st = ap_add_member(i64a(p + 1), i64a(p + 2), 0, 0); }
+    else if (op == 43) { st = ap_remove_member(i64a(p + 1), i64a(p + 2), 0, 0); }
+    else if (op == 44) { st = ap_delete_history(i64a(p + 1), i64a(p + 2), i64a(p + 3), 0); }
     else { st = -999; }
-    let list = op == 1 || op == 2 || op == 3 || op == 24;
+    let list = op == 1 || op == 2 || op == 3 || op == 24 || op == 30 || op == 34 || op == 35 || op == 36 || op == 37 || op == 38;
     if (list && st > 0) { bl = st; cpy(pl, ap_ob(0, 0, 0, 0), bl); }
     if (op == 21 || op == 20) {
       let n = 1;
