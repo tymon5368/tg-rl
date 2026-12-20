@@ -38,6 +38,67 @@ import tg_mtproto::mt_send(4);
 import tg_mtproto::mt_poll(4);
 import tg_mtproto::mt_cur(4);
 import tg_mtproto::mt_flush_acks(4);
+import tg_tl::tl_cfg(4);
+import tg_tl::tl_decode(4);
+import tg_tl::tl_count(4);
+import tg_tl::tl_errid(4);
+import tg_client::cl_session_open(4);
+import tg_client::cl_save(4);
+import tg_client::cl_session_close(4);
+import tg_client::cl_home(4);
+import tg_client::cl_state(4);
+import tg_client::cl_sleep(4);
+import tg_client::cl_init(4);
+import tg_client::cl_set(4);
+import tg_client::cl_opt(4);
+import tg_client::cl_req(4);
+import tg_client::cl_res_off(4);
+import tg_client::cl_fatal(4);
+import tg_client::cl_stats(4);
+import tg_client::cl_rpc_info(4);
+import tg_client::cl_key_get(4);
+import tg_client::cl_key_set(4);
+import tg_client::cl_key_drop(4);
+import tg_client::cl_dc(4);
+import tg_client::cl_connect(4);
+import tg_client::cl_close(4);
+import tg_client::cl_call(4);
+import tg_client::cl_decode(4);
+import tg_client::cl_wrap(4);
+import tg_client::cl_wrap_off(4);
+import tg_client::cl_gunzip(4);
+import tg_client::cl_gz_off(4);
+import tg_client::rq_getconfig(4);
+import tg_client::rq_export_login_token(4);
+import tg_client::rq_import_login_token(4);
+import tg_client::rq_send_code(4);
+import tg_client::rq_sign_in(4);
+import tg_client::rq_get_password(4);
+import tg_client::rq_check_password(4);
+import tg_client::rq_get_self(4);
+import tg_client::rq_logout(4);
+import tg_login::lg_qr_step(4);
+import tg_login::lg_qr_url(4);
+import tg_login::lg_token(4);
+import tg_login::lg_expires(4);
+import tg_login::lg_uid(4);
+import tg_login::lg_qr_render(4);
+import tg_login::lg_qr_login(4);
+import tg_login::lg_send_code(4);
+import tg_login::lg_sign_in(4);
+import tg_login::lg_srp_seed(4);
+import tg_login::lg_password(4);
+import tg_client::cl_scratch(4);
+import tg_client::cl_host_override(4);
+import tg_client::cl_pump(4);
+import tg_client::cl_ping(4);
+import tg_net::time_offset(0);
+import tg_net::time_offset_set(1);
+import tg_client::cl_reconnect(4);
+import tg_qr::qr_encode(4);
+import tg_qr::qr_mask(4);
+import tg_qr::qr_term(4);
+import tg_qr::qr_png(4);
 include "prelude.wl";
 
 const ARGT = 0x4100;
@@ -55,7 +116,7 @@ func parse_args(base, n) {
     let l = ld32be(base + p);
     p += 4;
     if (p + l > n) { return TG_ERR_PROTO; }
-    if (k >= 16) { return TG_ERR_PROTO; }
+    if (k >= 100) { return TG_ERR_PROTO; }
     st32be(ARGT + k * 8, base + p);
     st32be(ARGT + k * 8 + 4, l);
     p += l; k += 1;
@@ -177,6 +238,225 @@ func cmd_net(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+func cmd_tl(cmd, out) {
+  let r = 0;
+  if (cmd == 40) { // decode: bytes hint -> base(8) consumed(8) count(8) errid(8) | tape
+    tl_cfg(out + 32, 60000, 0, 0);
+    r = tl_decode(ao(0), al(0), u32arg(1), 0);
+    st64le(out, ao(0)); st64le(out + 8, r < 0 ? 0 : r); st64le(out + 16, tl_count(0, 0, 0, 0)); st64le(out + 24, tl_errid(0, 0, 0, 0));
+    return emit(r, out, 32 + tl_count(0, 0, 0, 0) * 16);
+  }
+  if (cmd == 41) { // batch: every arg is one object (hint 0) -> repeated [base consumed count errid | tape]
+    let w = out; let i = 0; let n = ld64le(0x4E00);
+    while (i < n) {
+      if (w + 0x2000 > out + 0x700000) { return emit(TG_ERR_TOO_BIG, 0, 0); }
+      tl_cfg(w + 32, 4000, 0, 0);
+      r = tl_decode(ao(i), al(i), 0, 0);
+      let cnt = tl_count(0, 0, 0, 0);
+      st64le(w, ao(i)); st64le(w + 8, r < 0 ? r : r); st64le(w + 16, cnt); st64le(w + 24, tl_errid(0, 0, 0, 0));
+      w += 32 + cnt * 16;
+      i += 1;
+    }
+    return emit(0, out, w - out);
+  }
+  return emit(-999, 0, 0);
+}
+
+func cl_cfg_args(base) {   // args base..base+7 : api_id(u32) api_hash device system_ver app_ver sys_lang lang_pack lang_code
+  cl_set(0, 0, 0, u32arg(base));
+  let k = 1;
+  while (k <= 7) { let e = cl_set(k, ao(base + k), al(base + k), 0); if (e < 0) { return e; } k += 1; }
+  return 0;
+}
+func cmd_client(cmd, out) {
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  if (cmd == 50) { // request builder: kind api_id api_hash a3 a4 a5 -> request bytes
+    cl_set(0, 0, 0, u32arg(1)); cl_set(1, ao(2), al(2), 0);
+    let k = u32arg(0);
+    if (k == 1) { r = rq_getconfig(0, 0, 0, 0); }
+    else if (k == 2) { r = rq_export_login_token(0, 0, 0, 0); }
+    else if (k == 3) { r = rq_import_login_token(ao(3), al(3), 0, 0); }
+    else if (k == 4) { r = rq_send_code(ao(3), al(3), 0, 0); }
+    else if (k == 5) { r = rq_sign_in(sp_mk(ao(3), al(3)), sp_mk(ao(4), al(4)), sp_mk(ao(5), al(5)), 0); }
+    else if (k == 6) { r = rq_get_password(0, 0, 0, 0); }
+    else if (k == 7) { r = rq_check_password(ao(3), sp_mk(ao(4), al(4)), sp_mk(ao(5), al(5)), 0); }
+    else if (k == 8) { r = rq_get_self(0, 0, 0, 0); }
+    else if (k == 9) { r = rq_logout(0, 0, 0, 0); }
+    else { return emit(TG_ERR_ARG, out, 0); }
+    if (r < 0) { return emit(r, out, 0); }
+    cpy(out, cl_req(0, 0, 0, 0), r);
+    return emit(r, out, r);
+  }
+  if (cmd == 51) { // wrapper: 8 config args + body -> invokeWithLayer(initConnection(...))
+    r = cl_cfg_args(0); if (r < 0) { return emit(r, out, 0); }
+    r = cl_wrap(ao(8), al(8), 0, 0);
+    if (r < 0) { return emit(r, out, 0); }
+    cpy(out, cl_wrap_off(0, 0, 0, 0), r);
+    return emit(r, out, r);
+  }
+  if (cmd == 52) { // gunzip_packed body -> inflated bytes
+    r = cl_gunzip(ao(0), al(0), 0, 0);
+    if (r < 0) { return emit(r, out, 0); }
+    cpy(out, cl_gz_off(0, 0, 0, 0), r);
+    return emit(r, out, r);
+  }
+  if (cmd == 53) { // calls: host port dc key272(empty = run the key exchange) | 8 config args (4..11) | timeout_ms | flood_max_s | body...
+    r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+    cl_opt(0, u32arg(13), 0, 0);
+    if (al(3) == 272) { r = cl_key_set(u32arg(2), ao(3), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+    r = cl_connect(u32arg(2), sp_mk(ao(0), al(0)), u32arg(1), 0);
+    if (r < 0) { return emit(r, out, 0); }
+    let i = 14; let n = ld64le(0x4E00); let calls = 0;
+    while (i < n) {
+      r = cl_call(ao(i), al(i), u32arg(12), 0);
+      calls += 1;
+      if (r < 0 && i + 1 < n) { break; }
+      i += 1;
+    }
+    cl_stats(out, 0, 0, 0);
+    st64le(out + 48, cl_fatal(0, 0, 0, 0));
+    cl_rpc_info(out + 80, 0, 0, 0);
+    let m = 0;
+    if (r >= 0) {
+      cpy(out + 240, cl_res_off(0, 0, 0, 0), r);
+      m = r;
+      let c = cl_decode(0, 0, 0, 0);
+      st64le(out + 56, c); st64le(out + 64, tl_count(0, 0, 0, 0)); st64le(out + 72, tl_errid(0, 0, 0, 0));
+    }
+    net_close();
+    return emit(r, out, 240 + m);
+  }
+  return emit(-999, 0, 0);
+}
+
+func cmd_session(cmd, out) {
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_session_open(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  let mode = u32arg(2);
+  if (mode == 0) { // write: home dc=2, DC3 key blob (arg3, 272 B), state pattern (arg4)
+    cl_home(2, 0, 0, 0);
+    cl_key_set(3, ao(3), 0, 0);
+    cpy(cl_state(0, 0, 0, 0), ao(4), al(4));
+    let w = cl_save(0, 0, 0, 0);
+    cl_session_close(0, 0, 0, 0);
+    return emit(w < 0 ? w : r, out, 0);
+  }
+  if (mode == 1) { // read: home(8) | DC3 slot (272, or 0 bytes if empty) | state(4096)
+    st64le(out, cl_home(-1, 0, 0, 0));
+    let k = cl_key_get(3, out + 8, 0, 0);
+    st64le(out + 8 + 272, k);
+    cpy(out + 8 + 280, cl_state(0, 0, 0, 0), 4096);
+    cl_session_close(0, 0, 0, 0);
+    return emit(r, out, 8 + 280 + 4096);
+  }
+  if (mode == 2) { cl_sleep(u32arg(3), 0, 0, 0); cl_session_close(0, 0, 0, 0); return emit(r, out, 0); }
+  cl_session_close(0, 0, 0, 0);
+  return emit(-999, 0, 0);
+}
+
+func cmd_login(cmd, out) {
+  // args: host port dc key272(empty = run the key exchange) | 8 config args (4..11) | timeout_ms | flood_max_s | mode | session path | session key hex | mode args...
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+  cl_opt(0, u32arg(13), 0, 0);
+  if (al(15) > 0) { r = cl_session_open(sp_mk(ao(15), al(15)), sp_mk(ao(16), al(16)), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+  if (al(3) == 272) { r = cl_key_set(u32arg(2), ao(3), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+  if (al(3) == 272 && al(0) > 0) {        // mock DC: the same key for every DC and every migration goes to the same host:port
+    let q = 1; while (q <= 5) { if (q != u32arg(2)) { cl_key_set(q, ao(3), 0, 0); } q += 1; }
+    cl_host_override(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+  }
+  let dc = u32arg(2); if (dc == 0) { dc = cl_home(-1, 0, 0, 0); }
+  r = cl_connect(dc, al(0) > 0 ? sp_mk(ao(0), al(0)) : 0, u32arg(1), 0);
+  if (r < 0) { return emit(r, out, 0); }
+  let mode = u32arg(14);
+  let r1 = 0; let r2 = 0; let r3 = 0;
+  zero(out, 512);
+  if (mode == 1) {                       // one exportLoginToken round (+ migration): token + url
+    r1 = lg_qr_step(u32arg(12), 0, 0, 0);
+    st64le(out + 256, lg_expires(0, 0, 0, 0));
+    let tl = lg_token(out + 272, 0, 0, 0);
+    st64le(out + 264, tl);
+    let ul = lg_qr_url(out + 560, 0, 0, 0);
+    st64le(out + 552, ul);
+  }
+  if (mode == 2) { r1 = lg_qr_login(sp_mk(ao(17), al(17)), u32arg(18), u32arg(19), 0); }   // path total_ms flags
+  if (mode == 3) {                       // phone code [password] [seed256]
+    if (al(20) == 256) { lg_srp_seed(ao(20), 0, 0, 0); }
+    r1 = lg_send_code(sp_mk(ao(17), al(17)), 0, 0, 0);
+    if (r1 == 0) { r2 = lg_sign_in(sp_mk(ao(18), al(18)), 0, 0, 0); }
+    if (r2 == 4 && al(19) > 0) { r3 = lg_password(sp_mk(ao(19), al(19)), 0, 0, 0); }
+  }
+  if (mode == 4) {                       // password only (the server already asked for it after QR/code)
+    if (al(20) == 256) { lg_srp_seed(ao(20), 0, 0, 0); }
+    r3 = lg_password(sp_mk(ao(17), al(17)), 0, 0, 0);
+  }
+  st64le(out, r1); st64le(out + 8, r2); st64le(out + 16, r3);
+  st64le(out + 24, lg_uid(0, 0, 0, 0)); st64le(out + 32, cl_dc(0, 0, 0, 0)); st64le(out + 40, cl_home(-1, 0, 0, 0)); st64le(out + 48, cl_fatal(0, 0, 0, 0));
+  cl_rpc_info(out + 56, 0, 0, 0);
+  cl_stats(out + 200, 0, 0, 0);
+  if (al(15) > 0) { cl_session_close(0, 0, 0, 0); }
+  net_close();
+  return emit(0, out, 1024);
+}
+
+func cmd_keepalive(cmd, out) {
+  // args: host port dc key272 | 8 config (4..11) | timeout_ms | flood | mode | max_tries | base_ms | (mode 3: session path, session key)
+  // mode 0: ping ; 1: ping, drop the TCP connection, cl_reconnect, ping ; 2: no connection at all, cl_reconnect only (backoff towards a dead port)
+  // mode 3: connect with a session file, set a clock offset, save, reopen -> restored offset
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+  cl_opt(0, u32arg(13), 0, 0);
+  let mode = u32arg(14);
+  zero(out, 64);
+  if (al(3) == 272) {
+    let q = 1; while (q <= 5) { cl_key_set(q, ao(3), 0, 0); q += 1; }
+    cl_host_override(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+  }
+  if (mode == 3) {   // session clock offset: open, report the restored offset (+24), optionally store a new one (arg 19 - 86400)
+    r = cl_session_open(sp_mk(ao(17), al(17)), sp_mk(ao(18), al(18)), 0, 0); if (r < 0) { return emit(r, out, 0); }
+    st64le(out + 24, time_offset());
+    if (u32arg(19) != 0) { time_offset_set(u32arg(19) - 86400); st64le(out + 32, cl_save(0, 0, 0, 0)); }
+    cl_session_close(0, 0, 0, 0);
+    return emit(0, out, 64);
+  }
+  if (mode != 2) { r = cl_connect(u32arg(2), sp_mk(ao(0), al(0)), u32arg(1), 0); if (r < 0) { return emit(r, out, 0); } }
+  if (mode == 0 || mode == 1) { st64le(out, cl_ping(u32arg(12), 0, 0, 0)); }
+  if (mode == 1) { net_close(); }
+  if (mode == 1 || mode == 2) {
+    st64le(out + 8, cl_reconnect(u32arg(15), u32arg(16), 0, 0));
+    if (mode == 1) { st64le(out + 16, cl_ping(u32arg(12), 0, 0, 0)); }
+  }
+  net_close();
+  return emit(0, out, 64);
+}
+
+func cmd_qr(cmd, out) {
+  if (cmd == 70) { // text -> n(8) mask(8) | n*n module bytes
+    let n = qr_encode(ao(0), al(0), out + 0x200000, out + 16);
+    if (n < 0) { return emit(n, 0, 0); }
+    st64le(out, n); st64le(out + 8, qr_mask(0, 0, 0, 0));
+    return emit(0, out, 16 + n * n);
+  }
+  if (cmd == 71) { // text quiet -> terminal rendering
+    let n = qr_encode(ao(0), al(0), out + 0x200000, out + 0x100000);
+    if (n < 0) { return emit(n, 0, 0); }
+    let w = qr_term(out + 0x100000, n, u32arg(1), out);
+    return emit(w < 0 ? w : 0, out, w < 0 ? 0 : w);
+  }
+  if (cmd == 72) { // text scale quiet -> PNG
+    let n = qr_encode(ao(0), al(0), out + 0x200000, out + 0x100000);
+    if (n < 0) { return emit(n, 0, 0); }
+    let w = qr_png(out + 0x100000, n, u32arg(1) | (u32arg(2) << 8), out + 0x300000);
+    return emit(w < 0 ? w : 0, out + 0x300000, w < 0 ? 0 : w);
+  }
+  return emit(-999, 0, 0);
+}
+
 export func main() {
   init();
   net_init();
@@ -184,10 +464,17 @@ export func main() {
   let n = read_all();
   let k = parse_args(IN_BASE, n);
   if (k < 0) { emit(k, 0, 0); sys_exit(1); return 1; }
+  st64le(0x4E00, k);
   let out = ((IN_BASE + n + 0x1000) + 15) & -16;
   if (ensure_mem(out + 0x800000) < 0) { emit(TG_ERR_NOMEM, 0, 0); sys_exit(1); return 1; }
   let r = 0;
   if (cmd < 30) { r = cmd_crypto(cmd, out); }
+  else if (cmd >= 40 && cmd < 50) { r = cmd_tl(cmd, out); }
+  else if (cmd >= 50 && cmd < 60 && cmd != 54) { r = cmd_client(cmd, out); }
+  else if (cmd >= 60 && cmd < 70) { r = cmd_session(cmd, out); }
+  else if (cmd >= 70 && cmd < 80) { r = cmd_qr(cmd, out); }
+  else if (cmd >= 80 && cmd < 90) { r = cmd_login(cmd, out); }
+  else if (cmd == 54) { r = cmd_keepalive(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;

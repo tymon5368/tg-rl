@@ -23,6 +23,11 @@ APP_MODS=(
   "${SRC_DIR}/tg_net.rul"
   "${SRC_DIR}/tg_auth.rul"
   "${SRC_DIR}/tg_mtproto.rul"
+  "${SRC_DIR}/tg_tl.rul"
+  "${SRC_DIR}/tg_session.rul"
+  "${SRC_DIR}/tg_client.rul"
+  "${SRC_DIR}/tg_qr.rul"
+  "${SRC_DIR}/tg_login.rul"
 )
 HARNESS_MOD="${TEST_DIR}/tg_harness.rul"
 

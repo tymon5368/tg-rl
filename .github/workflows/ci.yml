@@ -33,14 +33,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gramjs" && cd "$RUNNER_TEMP/gramjs"
           npm init -y >/dev/null && npm i --no-audit --no-fund telegram@2.26.22 >/dev/null
           echo "TG_RL_GRAMJS=$RUNNER_TEMP/gramjs/node_modules/telegram" >> "$GITHUB_ENV"
+      - name: QR reference tools (test-only qrencode and zbarimg)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qrencode zbar-tools
       - name: Generated .rul files are up to date (regen is idempotent)
         run: |
           ./scripts/regen.sh
           git diff --exit-code -- src tests/tg_harness.rul
       - name: Check + link + build
         run: ./scripts/build.sh
+      - name: tgm.mem address map (no overlapping address constants between modules)
+        run: bun scripts/check-mem-map.ts
       - name: Zero Rust gate
         run: |
           if git ls-files | grep -E '\.rs$|Cargo\.toml$'; then echo "::error::Rust files are not allowed in tg-rl"; exit 1; fi
-      - name: Tests (includes the real Telegram DC2 auth_key exchange + encrypted ping)
+      - name: Tests (real-DC tests skip here; they run only locally)
         run: bun test tests/

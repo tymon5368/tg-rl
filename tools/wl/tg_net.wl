@@ -73,6 +73,7 @@ export func net_close() {
 export func unix_now() { return sys_clock(0) / 1000000000 + ld64le(N_TOFF); }
 export func set_time_offset(server_time) { st64le(N_TOFF, server_time - sys_clock(0) / 1000000000); return 0; }
 export func time_offset() { return ld64le(N_TOFF); }
+export func time_offset_set(v) { if (v < -86400 || v > 86400) { return -1; } st64le(N_TOFF, v); return 0; }
 // MTProto client msg_id: unix time << 32 | sub-second fraction, divisible by 4, strictly increasing.
 export func msg_id_next() {
   let ns = sys_clock(0);
