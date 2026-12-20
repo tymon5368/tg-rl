@@ -10,7 +10,7 @@ Target: a personal-account channel for RustSale (QR login, realtime updates, off
 |---|---|---|
 | **M1** | libcrypto primitives (SHA-1/256/512, AES-256-IGE, HMAC/PBKDF2-SHA512, BN, pq factorisation), TCP intermediate transport (libc FFI), **auth_key exchange against a real DC**, MTProto 2.0 encrypted session (msg_key v2, containers, acks, salt, new_session, bad_msg), tests + CI | code done, awaiting QA |
 | **M2** | TL schema codegen (layer 198) + generic codec, `invokeWithLayer`/`initConnection`, QR login (`auth.exportLoginToken`) + phone/code/2FA (SRP), encrypted session persistence, FLOOD_WAIT/backoff/ping | code done, awaiting QA |
-| M3 | updates (realtime + `getDifference`/`getChannelDifference` catch-up, persisted pts/qts/seq/date), dialogs/history/send/edit/delete/forward/reactions, media (chunked up/download), groups, contacts, pin/mute/search, sessions | planned |
+| **M3** | updates (realtime + `getDifference`/`getChannelDifference` catch-up, persisted pts/qts/seq/date), dialogs/history/send/edit/delete/forward/reactions, media (chunked up/download, cross-DC), groups, contacts, pin/mute/search | code done, awaiting QA |
 | M4 | `rsale-tg-worker` wired into RustSale (engine contract, inbox, outbox, media spool, CLI/MCP, minimal QR screen) | planned |
 
 ## M1 modules
@@ -33,6 +33,10 @@ Target: a personal-account channel for RustSale (QR login, realtime updates, off
 | `src/tg_login.rul` | QR login (`auth.exportLoginToken`, `updateLoginToken` wake-up, token re-export, migrate/import), phone -> code -> 2FA (SRP, pinned prime, `g` in {3,4,5,7}) |
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/MODULE_ABI.md`](docs/MODULE_ABI.md).
+
+## M3 modules
+
+`tools/wl/tg_api.wl` (-> `src/tg_api.rul`): peer/access_hash cache, normalized records, dialogs/history/search/getMessages, send text + media (upload parts + `sendMedia`), edit, delete, forward, reactions, read, typing, pin, mute, contacts, resolve/search, peer info, members, join/leave/title/add/remove, clear history; the update engine (pts/qts/seq/date, gap detection, `getDifference`, `getChannelDifference`, `DifferenceTooLong` -> RESYNC record), event queue, persisted update state; media download with `FILE_MIGRATE`/`exportAuthorization` cross-DC handling. Output is a flat record stream (see `docs/MODULE_ABI.md`).
 
 ## Build & verify
 

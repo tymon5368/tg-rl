@@ -153,6 +153,7 @@ export func lg_qr_step(timeout_ms, z, z1, z2) {
       let dc = tp_i32(d, 0, 0, 0);
       let c = copy_token(F_auth_loginTokenMigrateTo_token); if (c < 0) { return c; }
       let k = cl_connect(dc, 0, 0, 0); if (k < 0) { return k; }
+      cl_home(dc, 0, 0, 0);               // the account lives on this DC: a later 2FA step / reopen must use its key, not the first DC's
       r = call_decode(rq_import_login_token(LG_TOK, ld64le(LG_TOKLEN), 0, 0), 30000);
       hops += 1;
       continue;
@@ -376,6 +377,9 @@ func srp_check(pw_off, pw_len) {
   let n = rq_check_password(s + O_SRPID, sp_mk(s + O_A, 256), sp_mk(s + O_M1, 32), 0);
   return n;
 }
+
+// account.getPassword only (read-only diagnostics; 0 = ok, 4 = needs nothing, < 0 error with cl_rpc_info)
+export func lg_probe(z, z1, z2, z3) { return call_decode(rq_get_password(0, 0, 0, 0), 30000); }
 
 // auth.checkPassword via SRP. 3 = authorized; TG_ERR_RPC with PASSWORD_HASH_INVALID in cl_rpc_info for a wrong password.
 export func lg_password(pw_span, z, z1, z2) {

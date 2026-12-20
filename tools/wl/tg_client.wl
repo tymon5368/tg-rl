@@ -49,6 +49,7 @@ const CL_RPCCODE = 0xC260; const CL_RPCARG = 0xC268; const CL_RPCLEN = 0xC270; c
 const CL_NUPD = 0xC280; const CL_NSALT = 0xC288; const CL_NRESEND = 0xC290; const CL_BADCODE = 0xC298;
 const CL_LTPEND = 0xC2E8; const CL_HOVR = 0xC2D8; const CL_HPORT = 0xC2E0; const HOVB = 0xD840;
 const CL_LGW = 0xC2D0; const CL_SSW = 0xC2C0; const CL_SAVE = 0xC2C8; const CL_ZRC = 0xC2A0; const CL_ULAST = 0xC2A8; const CL_ULAST_LEN = 0xC2B0; const CL_NSESSION = 0xC2B8;
+const CL_UQ = 0xC2F0; const CL_UQH = 0xC2F8; const CL_UQT = 0xC300; const CL_UQLOST = 0xC308; const UQ_SZ = 262144;   // M3: queue of raw server updates
 const CL_CUR = 0xDA40;       // 64 scratch for mt_cur
 const AKTMP = 0xD900;        // 288 scratch for auth_out
 const CFGB = 0xC400;         // 8 string slots x 128 bytes: [len(8) | data(120)]
@@ -57,9 +58,9 @@ const KEYS = 0xDF18;         // DC slot n (1..5) at KEYS + n*KSZ = the key slots
 const KSZ = 296;             // valid(8) | key(256) | key_id(8) | salt(8) | spare(16)
 const SSP = 0xE000;
 const HOSTB = 0xD800;        // 64 scratch for host strings
-const REQ_SZ = 1048576; const WRAP_SZ = 1048576; const GZ_SZ = 4194304; const RX_SZ = 2097152; const TX_SZ = 1048576; const TAPE_RECS = 65536;
+const REQ_SZ = 1048576; const WRAP_SZ = 1048576; const GZ_SZ = 2097152; const RX_SZ = 2097152; const TX_SZ = 1048576; const TAPE_RECS = 65536;
 const LG_SZ = 0xA0000;               // login scratch (SRP numbers, QR workspace, PNG)
-const WS_TOTAL = 10485760 + 65536 + LG_SZ;   // + 64 KiB scratch for the session file + login scratch
+const WS_TOTAL = 8388608 + 65536 + LG_SZ + UQ_SZ;   // + 64 KiB scratch for the session file + login scratch + the update queue
 
 // well-known production DCs (IPv4:443); the live list comes from help.getConfig
 data DCIPS str "149.154.175.53  149.154.167.50  149.154.175.100 149.154.167.91  91.108.56.130   ";
@@ -112,7 +113,8 @@ export func cl_init(ws_off, z, z2, z3) {
   r = mt_cfg(rx, RX_SZ, tx, TX_SZ); if (r < 0) { return r; }
   r = tl_cfg(tape, TAPE_RECS, 0, 0); if (r < 0) { return r; }
   zero(CFGB, 1024); zero(KEYS, 0xE800 - KEYS);
-  st64le(CL_SSW, ws_off + 10485760); st64le(CL_SAVE, 0); st64le(CL_LGW, ws_off + 10485760 + 65536);
+  st64le(CL_SSW, ws_off + 8388608); st64le(CL_SAVE, 0); st64le(CL_LGW, ws_off + 8388608 + 65536);
+  st64le(CL_UQ, ws_off + 8388608 + 65536 + LG_SZ); st64le(CL_UQH, 0); st64le(CL_UQT, 0); st64le(CL_UQLOST, 0);
   set_default(2, 0x6c722d6774, 0);         // device_model "tg-rl"
   set_default(3, 0x78756e694c, 0);         // system_version "Linux"
   set_default(4, 0x302e31, 0);             // app_version "1.0"
@@ -201,6 +203,7 @@ export func cl_save(z, z1, z2, z3) {
 }
 export func cl_session_close(z, z1, z2, z3) { st64le(CL_SAVE, 0); return ss_close(0, 0, 0, 0); }
 export func cl_home(dc, z, z2, z3) { if (dc >= 0) { st64le(SSP + 8, dc); } return ld64le(SSP + 8); }
+export func cl_ws_total(z, z1, z2, z3) { return WS_TOTAL; }
 export func cl_state(z, z1, z2, z3) { return SSP + 2048; }   // opaque 4096-byte blob persisted with the session (M3: update state)
 // Keepalive: ping and wait for the matching pong. 0 = pong, TG_ERR_TIMEOUT / other negative = connection is bad (-> cl_reconnect).
 export func cl_ping(timeout_ms, z, z1, z2) {
@@ -359,6 +362,33 @@ export func cl_wrap_off(z, z1, z2, z3) { return ld64le(CL_WRAP); }
 export func cl_gunzip(off, len, z, z2) { let n = gunzip(off, len); return n; }
 export func cl_gz_off(z, z1, z2, z3) { return ld64le(CL_GZ); }
 
+// ---- update queue: raw server updates are copied out of the rx buffer (valid only until the next poll) into a linear queue.
+// Entry: u32 len | payload, 8-byte aligned. A full queue sets the LOST flag (the update layer then recovers with getDifference).
+func uq_push(off, len) {
+  let cap = UQ_SZ;
+  if (len <= 0 || len > cap / 2) { st64le(CL_UQLOST, 1); return 0; }
+  let need = (len + 4 + 7) & ~7;
+  let h = ld64le(CL_UQH); let t = ld64le(CL_UQT); let b = ld64le(CL_UQ);
+  if (t + need > cap) {
+    if (h > 0) { let i = 0; let n = t - h; while (i < n) { mem[b + i] = mem[b + h + i]; i += 1; } t -= h; h = 0; st64le(CL_UQH, 0); }
+    if (t + need > cap) { st64le(CL_UQLOST, 1); st64le(CL_UQT, t); return 0; }
+  }
+  st32le(b + t, len); cpy(b + t + 4, off, len);
+  st64le(CL_UQT, t + need);
+  return 1;
+}
+// Next queued update as a span (off<<32|len) valid until the next queue push, or 0 when empty.
+export func cl_uq_pop(z, z1, z2, z3) {
+  let h = ld64le(CL_UQH); let t = ld64le(CL_UQT); let b = ld64le(CL_UQ);
+  if (h >= t) { st64le(CL_UQH, 0); st64le(CL_UQT, 0); return 0; }
+  let len = ld32le(b + h);
+  st64le(CL_UQH, h + ((len + 4 + 7) & ~7));
+  return sp_mk(b + h + 4, len);
+}
+export func cl_uq_count(z, z1, z2, z3) { return ld64le(CL_UQT) - ld64le(CL_UQH); }
+// 1 when updates were dropped (queue full / oversize) since the last call; the flag is cleared.
+export func cl_uq_lost(z, z1, z2, z3) { let v = ld64le(CL_UQLOST); st64le(CL_UQLOST, 0); return v; }
+
 // Send body mem[body_off, +len) as one RPC and wait for its result. Returns the result length (>= 0; offset via cl_res_off) or a negative
 // error. TG_ERR_RPC (-20): see cl_rpc_info (code/arg/message). ERR_DUP: AUTH_KEY_DUPLICATED (the caller must stop; nothing is deleted).
 export func cl_call(body_off, body_len, timeout_ms, z) {
@@ -407,7 +437,7 @@ export func cl_call(body_off, body_len, timeout_ms, z) {
       if (code == 32 || code == 33 || code == 34 || code == 35) { mt_new_session(); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } tries += 1; continue; }
       return TG_ERR_PROTO;
     }
-    if (k == 2) { st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen); if (is_login_upd(roff, rlen) == 1) { st64le(CL_LTPEND, 1); } continue; }
+    if (k == 2) { st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen); if (is_login_upd(roff, rlen) == 1) { st64le(CL_LTPEND, 1); } else { uq_push(roff, rlen); } continue; }
     if (k == 7) { st64le(CL_NSESSION, ld64le(CL_NSESSION) + 1); continue; }
     tries += 1;
   }
@@ -435,6 +465,7 @@ export func cl_pump(timeout_ms, z, z1, z2) {
     if (k == 2) {
       st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen);
       if (is_login_upd(roff, rlen) == 1) { return 1; }
+      uq_push(roff, rlen);
       return 2;
     }
     if (k == 7) { st64le(CL_NSESSION, ld64le(CL_NSESSION) + 1); return 3; }
