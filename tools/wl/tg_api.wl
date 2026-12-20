@@ -30,6 +30,7 @@ import tg_tl::tp_i32(4);
 import tg_tl::tp_i64(4);
 import tg_tl::tp_span(4);
 import tg_crypto::rand(4);
+import tg_net::unix_now(0);
 include "prelude.wl";
 include "tl_ids.wl";
 
@@ -56,6 +57,12 @@ const AP_DIRTY = 0xC9B0; const AP_NEEDDIFF = 0xC990; const AP_SENTID = 0xC998; c
 const AP_CHQ = 0xD600;     // channel catch-up queue [512 B]: count + CHQ_N ids (8 + 63 * 8). Own block: at 0xCA00 32 ids (264 B) overran AP_MW
 const CHQ_N = 63;
 const AP_CHOVF = 0xD110;   // 1 = the queue was full at some point: a sweep over every known channel runs once it is drained
+const AP_CHW = 0xD140;     // [128 B] per-channel flood waits: 8 x (channel id, unix time before which it is not asked again); slot AP_CHWI is overwritten next
+const AP_CHWI = 0xD118;
+const AP_CHSTALL = 0xD120; // 1 = the last catch-up stopped early (flood wait / transient server error): ap_poll must still pump for new updates
+const AP_SWEEPI = 0xD128;  // overflow sweep progress: index into the pts table
+const AP_SWEEPW = 0xD130;  // 1 = the sweep only has channels left that were inside a flood wait (ask just those)
+const AP_SWEEPT = 0xD138;  // unix time before which the sweep is not retried
 const AP_MW = 0xCB00;      // message scratch: 40 words [320 B]
 const AP_LOC1 = 0xCC40;    // [320 B]
 const AP_LOC2 = 0xCD80;    // [320 B]
@@ -594,8 +601,8 @@ func chq_add(cid) {
   let n = ld64le(AP_CHQ); let i = 0;
   while (i < n) { if (ld64le(AP_CHQ + 8 + i * 8) == cid) { return 0; } i += 1; }
   if (n >= CHQ_N) {
-    // no room: remember the channel in the pts table (unknown ones get pts 1, like a first catch-up) so the overflow sweep in run_catchup reaches it
-    if (ch_find(cid) == 0) { ch_set(cid, 1); }
+    // no room: remember the channel in the pts table when it has a free slot (unknown ones get pts 1, like a first catch-up; never evict a tracked channel) so the overflow sweep in run_catchup reaches it
+    if (ch_find(cid) == 0 && ld64le(ST + 40) < ST_MAXCH) { ch_set(cid, 1); }
     st64le(AP_CHOVF, 1); st64le(AP_NEEDDIFF, 1); return 0;
   }
   st64le(AP_CHQ + 8 + n * 8, cid); st64le(AP_CHQ, n + 1);
@@ -878,11 +885,48 @@ func diff_step() {
   ev_end();
   return more;
 }
-// 1 when `r` (a chdiff_step error) is a permanent rejection of this one channel (RPC error 4xx other than flood): CHANNEL_PRIVATE, CHANNEL_INVALID, CHAT_FORBIDDEN...
-func chan_perm_err(r) {
+// What to do with a channel whose getChannelDifference failed with `r`:
+// 0 = propagate (transport error, 401 AUTH_*: the whole session is the problem, the host must see it)
+// 1 = drop the channel (permanent 4xx: CHANNEL_PRIVATE, CHANNEL_INVALID, CHAT_FORBIDDEN...)
+// 2 = transient server error (5xx and the like): keep it queued, try the others first, retry on a later poll
+// 3 = FLOOD_WAIT longer than the client's flood limit: nothing is asked for that many seconds
+func chan_err_class(r) {
   if (r != TG_ERR_RPC) { return 0; }
   let c = ld64le(CL_RPCCODE);
-  if (c >= 400 && c < 500 && c != 420) { return 1; }
+  if (c == 420) { return 3; }
+  if (c == 401) { return 0; }
+  if (c >= 400 && c < 500) { return 1; }
+  return 2;
+}
+// FLOOD_WAIT longer than the client's own flood limit: this channel is not asked again until it expires (the others carry on)
+func chan_flood_set(cid) {
+  let secs = ld64le(CL_RPCARG); if (secs < 1) { secs = 1; } if (secs > 86400) { secs = 86400; }
+  let i = 0; let slot = 0 - 1;
+  while (i < 8) { if (ld64le(AP_CHW + i * 16) == cid) { slot = i; } i += 1; }
+  if (slot < 0) { slot = ld64le(AP_CHWI) & 7; st64le(AP_CHWI, slot + 1); }
+  st64le(AP_CHW + slot * 16, cid); st64le(AP_CHW + slot * 16 + 8, unix_now() + secs);
+  return 0;
+}
+func chan_in_table(cid) { let i = 0; while (i < 8) { if (ld64le(AP_CHW + i * 16) == cid) { return 1; } i += 1; } return 0; }
+func chan_wait_clear(cid) { let i = 0; while (i < 8) { if (ld64le(AP_CHW + i * 16) == cid) { st64le(AP_CHW + i * 16, 0); st64le(AP_CHW + i * 16 + 8, 0); } i += 1; } return 0; }
+// earliest expiry among the running flood waits (0 = none)
+func chan_wait_min() {
+  let i = 0; let m = 0; let t = unix_now();
+  while (i < 8) { let u = ld64le(AP_CHW + i * 16 + 8); if (ld64le(AP_CHW + i * 16) != 0 && u > t && (m == 0 || u < m)) { m = u; } i += 1; }
+  return m;
+}
+// 1 while `cid` is inside its flood wait
+func chan_waiting(cid) {
+  let i = 0;
+  while (i < 8) { if (ld64le(AP_CHW + i * 16) == cid && ld64le(AP_CHW + i * 16 + 8) > unix_now()) { return 1; } i += 1; }
+  return 0;
+}
+// move the queue entry at the top (the one being served) to the bottom so the other channels get served first
+func chq_rotate_top() {
+  let n = ld64le(AP_CHQ); if (n < 2) { return 0; }
+  let q = AP_CHQ + 8; let top = ld64le(q + (n - 1) * 8); let i = n - 1;
+  while (i > 0) { st64le(q + i * 8, ld64le(q + (i - 1) * 8)); i -= 1; }
+  st64le(q, top);
   return 0;
 }
 // channel catch-up; 1 = more, 0 = done
@@ -928,30 +972,56 @@ func run_catchup() {
     if (r == 1) { st64le(AP_NEEDDIFF, 1); }
     guard += 1;
   }
-  let g2 = 0;
+  st64le(AP_CHSTALL, 0);
+  if (ld64le(AP_CHQ) == 0 && ld64le(AP_CHOVF) == 0) { return 0; }
+  let g2 = 0; let skips = 0;
   while (ld64le(AP_CHQ) > 0 && g2 < 400) {
     let n = ld64le(AP_CHQ); let cid = ld64le(AP_CHQ + 8 + (n - 1) * 8);
+    g2 += 1;
+    if (chan_waiting(cid)) {                                          // inside its flood wait: serve the others first, stall when only waiting channels are left
+      skips += 1; st64le(AP_CHSTALL, 1);
+      if (skips >= n) { return 0; }
+      chq_rotate_top(); continue;
+    }
     let r = chdiff_step(cid);
     if (r < 0) {
-      if (chan_perm_err(r) == 0) { return r; }      // transport / flood / server hiccup: keep the channel queued and retry on the next poll
-      r = 0;                                        // CHANNEL_PRIVATE & co: this channel can never be fetched, drop it so the rest of the queue (and the pump) keeps moving
+      let cl = chan_err_class(r);
+      if (cl == 0) { return r; }
+      if (cl == 1) { st64le(AP_CHQ, n - 1); continue; }              // this channel can never be fetched: drop it, the rest of the queue (and the pump) keeps moving
+      st64le(AP_CHSTALL, 1);                                         // ap_poll still pumps, the next poll retries
+      if (cl == 3) { chan_flood_set(cid); skips += 1; chq_rotate_top(); continue; }
+      chq_rotate_top(); return 0;                                    // 5xx: the others first on the next poll, no error to the host
     }
+    skips = 0;
     if (r == 0) { st64le(AP_CHQ, n - 1); }
-    g2 += 1;
   }
   if (ld64le(AP_CHQ) == 0 && ld64le(AP_CHOVF) != 0) {
-    // the queue overflowed earlier, so some gap channels were never queued: ask every known channel once
-    st64le(AP_CHOVF, 0);
-    let k = ld64le(ST + 40); let i = 0;
-    while (i < k && i < ST_MAXCH) {
-      let cid = ld64le(ST + 48 + i * 16); let guard2 = 0; let rr = 1;
+    // the queue overflowed earlier, so some gap channels were never queued: ask every known channel (resumable: AP_SWEEPI)
+    if (unix_now() < ld64le(AP_SWEEPT)) { st64le(AP_CHSTALL, 1); return 0; }
+    let i = ld64le(AP_SWEEPI); let deferred = 0;
+    while (i < ld64le(ST + 40) && i < ST_MAXCH) {
+      let cid2 = ld64le(ST + 48 + i * 16); let guard2 = 0; let rr = 1; let ok = 1;
+      if (chan_waiting(cid2)) { deferred = 1; i += 1; continue; }
+      if (ld64le(AP_SWEEPW) != 0 && chan_in_table(cid2) == 0) { i += 1; continue; }   // retry round: only the channels that were waiting
       while (rr == 1 && guard2 < 50) {
-        rr = chdiff_step(cid);
-        if (rr < 0) { if (chan_perm_err(rr) == 0) { st64le(AP_CHOVF, 1); return rr; } rr = 0; }
+        rr = chdiff_step(cid2);
+        if (rr < 0) {
+          let cl2 = chan_err_class(rr);
+          if (cl2 == 0) { st64le(AP_SWEEPI, i); return rr; }
+          if (cl2 == 1) { rr = 0; }
+          else if (cl2 == 3) { chan_flood_set(cid2); deferred = 1; ok = 0; rr = 0; }
+          else { st64le(AP_SWEEPI, i); st64le(AP_CHSTALL, 1); return 0; }
+        }
         guard2 += 1;
       }
-      k = ld64le(ST + 40); i += 1;
+      if (ok) { chan_wait_clear(cid2); }
+      i += 1;
     }
+    st64le(AP_SWEEPI, 0);
+    if (deferred) {
+      let wm = chan_wait_min(); if (wm == 0) { wm = unix_now() + 5; }
+      st64le(AP_SWEEPW, 1); st64le(AP_SWEEPT, wm); st64le(AP_CHSTALL, 1);
+    } else { st64le(AP_CHOVF, 0); st64le(AP_SWEEPW, 0); st64le(AP_SWEEPT, 0); }
   }
   return 0;
 }
@@ -979,7 +1049,7 @@ export func ap_ws(z, z1, z2, z3) { return ap_ws_total(); }
 export func ap_init(ws_off, z, z1, z2) {
   let r = ensure_mem(ws_off + ap_ws_total()); if (r < 0) { return r; }
   zero(0xC900, 0x700);
-  zero(AP_CHQ, 512); st64le(AP_CHOVF, 0);
+  zero(AP_CHQ, 512); zero(AP_CHOVF, 0x40); zero(AP_CHW, 128);
   st64le(AP_OBB, ws_off); st64le(AP_EQB, ws_off + OB_SZ); st64le(AP_PRB, ws_off + OB_SZ + EQ_SZ);
   zero(ld64le(AP_PRB), PEERS_N * 32);
   ob_begin();
@@ -1012,12 +1082,14 @@ export func ap_poll(timeout_ms, z, z1, z2) {
   drain_uq();
   // after a media download the client may still sit on another DC, which never pushes our updates: return home first (this also schedules a getDifference)
   if (timeout_ms > 0) { let rg = go_home(); if (rg < 0) { return rg; } }
-  if (ld64le(AP_EQN) == n0 && ld64le(AP_NEEDDIFF) == 0 && ld64le(AP_CHQ) == 0 && timeout_ms > 0) {
+  let pend = ld64le(AP_NEEDDIFF) != 0 || ld64le(AP_CHQ) > 0 || ld64le(AP_CHOVF) != 0;
+  // a stalled channel catch-up (flood wait / server error) must not starve the pump, otherwise new updates never arrive
+  if (ld64le(AP_EQN) == n0 && (pend == 0 || ld64le(AP_CHSTALL) != 0) && timeout_ms > 0) {
     let k = cl_pump(timeout_ms, 0, 0, 0);
     if (k < 0) { return k; }
     drain_uq();
   }
-  if (ld64le(AP_NEEDDIFF) != 0 || ld64le(AP_CHQ) > 0) { let r = run_catchup(); if (r < 0) { return r; } }
+  if (ld64le(AP_NEEDDIFF) != 0 || ld64le(AP_CHQ) > 0 || ld64le(AP_CHOVF) != 0) { let r = run_catchup(); if (r < 0) { return r; } }
   save_if_dirty();
   return ld64le(AP_EQN) - n0;
 }

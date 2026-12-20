@@ -14,7 +14,8 @@ const ser = (o: any): Buffer => Buffer.from(o.getBytes());
 const bigInt = require(path.join(GRAMJS, "..", "big-integer"));
 const big = (n: number | bigint) => bigInt(n.toString());
 function reqObj(r: Req) { const w = unwrapInit(r.body); return dec(w ? w.query : r.body); }
-const base = (port: number, key: Buffer, salt: Buffer): ApiCfg => ({ host: "127.0.0.1", port, dc: 2, key: keyBlob(key, salt), apiId: 4242, apiHash: "0123456789abcdef0123456789abcdef", flood: 3000 });
+let FLOOD = 3000;
+const base = (port: number, key: Buffer, salt: Buffer): ApiCfg => ({ host: "127.0.0.1", port, dc: 2, key: keyBlob(key, salt), apiId: 4242, apiHash: "0123456789abcdef0123456789abcdef", flood: FLOOD });
 const NOW = 1_800_000_000;
 const res = (r: Req, o: any) => rpcResult(r.mid, Buffer.isBuffer(o) ? o : ser(o));
 const pu = (id: number) => new Api.PeerUser({ userId: big(id) });
@@ -138,5 +139,78 @@ describe("N2 more gap channels than the queue holds", () => {
       return res(r, BOOL_TRUE);
     }, [ops.catchUp, ops.trig, ops.poll, ops.poll]);
     expect([...asked].sort()).toEqual(ids.map(String).sort());
+  }, 60000);
+});
+
+// ---- B2 round 2: a channel that fails with a transient error must not starve the rest (probes by Alice, QA round 2) ----
+const tooLong = (ids: number[]) => ser(new Api.Updates({ updates: ids.map((c) => new Api.UpdateChannelTooLong({ channelId: big(c) })), users: [], chats: ids.map(chan), date: NOW + 1, seq: 0 }));
+const privMsg = (id: number) => ser(new Api.Updates({ updates: [new Api.UpdateNewMessage({ message: new Api.Message({ id, peerId: pu(7), date: NOW, message: "m" + id, fromId: pu(7) }), pts: 100 + id, ptsCount: 1 })], users: [user(7)], chats: [], date: NOW + 2, seq: 0 }));
+function chanErr(code: number, msg: string) {
+  const asked: string[] = []; let k = 0;
+  const h = (q: any, r: Req) => {
+    if (q.className === "updates.GetState") return res(r, state(100));
+    if (q.className === "messages.SetTyping") { k++; if (k === 1) return [res(r, BOOL_TRUE), tooLong([501, 502])]; if (k === 2) return [res(r, BOOL_TRUE), privMsg(1)]; return res(r, BOOL_TRUE); }
+    if (q.className === "updates.GetChannelDifference") { const c = q.channel.channelId.toString(); asked.push(c); if (c === "502") return rpcError(r.mid, code, msg); return res(r, new Api.updates.ChannelDifferenceEmpty({ final: true, pts: 50 })); }
+    if (q.className === "updates.GetDifference") return res(r, new Api.updates.DifferenceEmpty({ date: NOW + 5, seq: 5 }));
+    return res(r, BOOL_TRUE);
+  };
+  return { asked, h };
+}
+const R2OPS = [peerPut(7, 1007), ops.catchUp, ops.trig, ops.poll, ops.poll, ops.trig, ops.poll, ops.poll];
+describe("B2 transient channel errors", () => {
+  for (const [code, msg] of [[420, "FLOOD_WAIT_30"], [500, "INTERNAL"]] as [number, string][]) {
+    test(`channel 502 -> ${code} ${msg}: 501 is still fetched, polls keep working, the private message arrives`, async () => {
+      FLOOD = 5;
+      try {
+        const c = chanErr(code, msg);
+        const { o } = await scenario(c.h, R2OPS);
+        const st = o.res.map((x: any) => x.status);
+        const msgs = [3, 4, 6, 7].map((i) => parseRecs(o.res[i].data).filter((x) => x.kind === 1).length).reduce((a, b) => a + b, 0);
+        expect(c.asked).toContain("501");
+        expect(st.slice(3).every((x: number) => x >= 0)).toBe(true);
+        expect(msgs).toBeGreaterThanOrEqual(1);
+        if (code === 420) expect(c.asked.filter((x) => x === "502").length).toBe(1);   // flood wait: not asked again before it expires
+      } finally { FLOOD = 3000; }
+    }, 60000);
+  }
+  test("401 AUTH_KEY_UNREGISTERED is a session problem: it reaches the host instead of silently dropping the channel", async () => {
+    const c = chanErr(401, "AUTH_KEY_UNREGISTERED");
+    const { o } = await scenario(c.h, R2OPS);
+    expect(o.res.map((x: any) => x.status)).toContain(-20);
+  }, 60000);
+});
+describe("N2/N5 overflow sweep", () => {
+  test("64 updateChannelTooLong: the 64th channel is still fetched", async () => {
+    const ids = Array.from({ length: 64 }, (_, i) => 4001 + i);
+    const asked: string[] = []; let pushed = false;
+    await scenario((q, r) => {
+      if (q.className === "updates.GetState") return res(r, state(100));
+      if (q.className === "messages.SetTyping") { if (pushed) return res(r, BOOL_TRUE); pushed = true; return [res(r, BOOL_TRUE), tooLong(ids)]; }
+      if (q.className === "updates.GetChannelDifference") { asked.push(q.channel.channelId.toString()); return res(r, new Api.updates.ChannelDifferenceEmpty({ final: true, pts: 50 })); }
+      if (q.className === "updates.GetDifference") return res(r, new Api.updates.DifferenceEmpty({ date: NOW + 5, seq: 5 }));
+      return res(r, BOOL_TRUE);
+    }, [ops.catchUp, ops.trig, ops.poll, ops.poll]);
+    expect(new Set(asked).size).toBe(64);
+  }, 60000);
+});
+
+describe("N5 flood wait inside the overflow sweep", () => {
+  test("70 channels, the last one answers 420: it is not hammered, every other channel is fetched, polls stay >= 0", async () => {
+    FLOOD = 5;
+    try {
+      const ids = Array.from({ length: 70 }, (_, i) => 5001 + i);
+      const asked: string[] = []; let pushed = false;
+      const { o } = await scenario((q, r) => {
+        if (q.className === "updates.GetState") return res(r, state(100));
+        if (q.className === "messages.SetTyping") { if (pushed) return res(r, BOOL_TRUE); pushed = true; return [res(r, BOOL_TRUE), tooLong(ids)]; }
+        if (q.className === "updates.GetChannelDifference") { const c = q.channel.channelId.toString(); asked.push(c); if (c === "5070") return rpcError(r.mid, 420, "FLOOD_WAIT_30"); return res(r, new Api.updates.ChannelDifferenceEmpty({ final: true, pts: 50 })); }
+        if (q.className === "updates.GetDifference") return res(r, new Api.updates.DifferenceEmpty({ date: NOW + 5, seq: 5 }));
+        return res(r, BOOL_TRUE);
+      }, [ops.catchUp, ops.trig, ops.poll, ops.poll, ops.poll, ops.poll]);
+      expect(o.res.slice(2).every((x: any) => x.status >= 0)).toBe(true);
+      expect(new Set(asked).size).toBe(70);
+      expect(asked.filter((x) => x === "5070").length).toBeLessThanOrEqual(2);
+      expect(asked.length).toBeLessThanOrEqual(63 + 70 + 3);
+    } finally { FLOOD = 3000; }
   }, 60000);
 });
