@@ -44,7 +44,8 @@ const CL_GZ = 0xC220; const CL_GZCAP = 0xC228; const CL_INITED = 0xC230; const C
 const CL_RESOFF = 0xC240; const CL_RESLEN = 0xC248; const CL_FLOODMAX = 0xC250; const CL_FATAL = 0xC258;
 const CL_RPCCODE = 0xC260; const CL_RPCARG = 0xC268; const CL_RPCLEN = 0xC270; const CL_APIID = 0xC278;
 const CL_NUPD = 0xC280; const CL_NSALT = 0xC288; const CL_NRESEND = 0xC290; const CL_BADCODE = 0xC298;
-const CL_SSW = 0xC2C0; const CL_SAVE = 0xC2C8; const CL_ZRC = 0xC2A0; const CL_ULAST = 0xC2A8; const CL_ULAST_LEN = 0xC2B0; const CL_NSESSION = 0xC2B8;
+const CL_LTPEND = 0xC2E8; const CL_HOVR = 0xC2D8; const CL_HPORT = 0xC2E0; const HOVB = 0xD840;
+const CL_LGW = 0xC2D0; const CL_SSW = 0xC2C0; const CL_SAVE = 0xC2C8; const CL_ZRC = 0xC2A0; const CL_ULAST = 0xC2A8; const CL_ULAST_LEN = 0xC2B0; const CL_NSESSION = 0xC2B8;
 const CL_CUR = 0xDA40;       // 64 scratch for mt_cur
 const AKTMP = 0xD900;        // 288 scratch for auth_out
 const CFGB = 0xC400;         // 8 string slots x 128 bytes: [len(8) | data(120)]
@@ -54,7 +55,8 @@ const KSZ = 296;             // valid(8) | key(256) | key_id(8) | salt(8) | spar
 const SSP = 0xE000;
 const HOSTB = 0xD800;        // 64 scratch for host strings
 const REQ_SZ = 1048576; const WRAP_SZ = 1048576; const GZ_SZ = 4194304; const RX_SZ = 2097152; const TX_SZ = 1048576; const TAPE_RECS = 65536;
-const WS_TOTAL = 10485760 + 65536;   // + 64 KiB scratch for the session file
+const LG_SZ = 0xA0000;               // login scratch (SRP numbers, QR workspace, PNG)
+const WS_TOTAL = 10485760 + 65536 + LG_SZ;   // + 64 KiB scratch for the session file + login scratch
 
 // well-known production DCs (IPv4:443); the live list comes from help.getConfig
 data DCIPS str "149.154.175.53  149.154.167.50  149.154.175.100 149.154.167.91  91.108.56.130   ";
@@ -107,14 +109,14 @@ export func cl_init(ws_off, z, z2, z3) {
   r = mt_cfg(rx, RX_SZ, tx, TX_SZ); if (r < 0) { return r; }
   r = tl_cfg(tape, TAPE_RECS, 0, 0); if (r < 0) { return r; }
   zero(CFGB, 1024); zero(KEYS, 0xE800 - KEYS);
-  st64le(CL_SSW, ws_off + 10485760); st64le(CL_SAVE, 0);
+  st64le(CL_SSW, ws_off + 10485760); st64le(CL_SAVE, 0); st64le(CL_LGW, ws_off + 10485760 + 65536);
   set_default(2, 0x6c722d6774, 0);         // device_model "tg-rl"
   set_default(3, 0x78756e694c, 0);         // system_version "Linux"
   set_default(4, 0x302e31, 0);             // app_version "1.0"
   mem[CFGB + 4 * 128 + 8 + 2] = 48;        // "1.0" -> keep bytes 31 2e 30
   set_default(5, 0x6e65, 0);               // system_lang_code "en"
   set_default(7, 0x6e65, 0);               // lang_code "en"
-  st64le(CL_FLOODMAX, 10); st64le(CL_FATAL, 0); st64le(CL_INITED, 0); st64le(CL_NUPD, 0);
+  st64le(CL_FLOODMAX, 10); st64le(CL_FATAL, 0); st64le(CL_INITED, 0); st64le(CL_NUPD, 0); st64le(CL_LTPEND, 0); st64le(CL_HOVR, 0);
   return 0;
 }
 export func cl_req(z, z1, z2, z3) { return ld64le(CL_REQ); }
@@ -145,10 +147,19 @@ export func cl_dc(z, z1, z2, z3) { return ld64le(CL_DC); }
 
 // Connect to DC `dc` (1..5). host_span != 0 overrides the address (tests / dc_options from help.getConfig).
 // Uses the stored auth key when there is one, else runs the key exchange and stores the result.
+// test/proxy hook: every cl_connect without an explicit host goes to host:port (host <= 64 bytes; empty clears the override)
+export func cl_host_override(host_span, port, z, z1) {
+  let n = sp_len(host_span);
+  if (n > 64) { return TG_ERR_ARG; }
+  if (n == 0) { st64le(CL_HOVR, 0); return 0; }
+  cpy(HOVB, sp_off(host_span), n); st64le(CL_HOVR, n); st64le(CL_HPORT, port);
+  return 0;
+}
 export func cl_connect(dc, host_span, port, z) {
   if (dc < 1 || dc > 5) { return TG_ERR_ARG; }
   if (ld64le(CL_FATAL) != 0) { return ERR_FATAL; }
   let hs = host_span;
+  if (hs == 0 && ld64le(CL_HOVR) > 0) { hs = sp_mk(HOVB, ld64le(CL_HOVR)); port = ld64le(CL_HPORT); }
   if (hs == 0) {
     cd2mem(HOSTB, DCIPS.off + (dc - 1) * 16, 16);
     let n = 0; while (n < 16 && mem[HOSTB + n] != 32) { n += 1; }
@@ -346,11 +357,40 @@ export func cl_call(body_off, body_len, timeout_ms, z) {
       if (code == 32 || code == 33 || code == 34 || code == 35) { mt_new_session(); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } tries += 1; continue; }
       return TG_ERR_PROTO;
     }
-    if (k == 2) { st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen); continue; }
+    if (k == 2) { st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen); if (is_login_upd(roff, rlen) == 1) { st64le(CL_LTPEND, 1); } continue; }
     if (k == 7) { st64le(CL_NSESSION, ld64le(CL_NSESSION) + 1); continue; }
     tries += 1;
   }
   return TG_ERR_TIMEOUT;
+}
+// Scratch area for the login flows (tg_login): LG_SZ bytes.
+export func cl_scratch(z, z1, z2, z3) { return ld64le(CL_LGW); }
+// Wait up to timeout_ms for server-initiated traffic on the connected DC (no request in flight). Returns 0 = nothing, 1 = updateLoginToken
+// (updateShort or bare), 2 = another update, 3 = session/salt notice handled, or a negative error. Updates are counted; CL_ULAST holds the last one.
+func is_login_upd(roff, rlen) {
+  if (rlen >= 4 && ld32le(roff) == 0x564fe691) { return 1; }
+  if (rlen >= 8 && ld32le(roff) == 0x78d4dec1 && ld32le(roff + 4) == 0x564fe691) { return 1; }
+  return 0;
+}
+export func cl_pump(timeout_ms, z, z1, z2) {
+  if (ld64le(CL_FATAL) != 0) { return ERR_FATAL; }
+  if (ld64le(CL_LTPEND) == 1) { st64le(CL_LTPEND, 0); return 1; }   // updateLoginToken seen while a call was in flight
+  let tries = 0;
+  while (tries < 8) {
+    let k = mt_poll(timeout_ms, 0, 0, 0);
+    if (k < 0) { return k; }
+    if (k == 0) { return 0; }
+    mt_cur(CL_CUR, 0, 0, 0);
+    let roff = ld64le(CL_CUR + 16); let rlen = ld64le(CL_CUR + 24);
+    if (k == 2) {
+      st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen);
+      if (is_login_upd(roff, rlen) == 1) { return 1; }
+      return 2;
+    }
+    if (k == 7) { st64le(CL_NSESSION, ld64le(CL_NSESSION) + 1); return 3; }
+    tries += 1;      // stale results / pongs / salt notices of finished calls are skipped
+  }
+  return 0;
 }
 // Decode the last result into the tape (hint as tl_decode). Returns bytes consumed.
 export func cl_decode(hint, z, z2, z3) { return tl_decode(ld64le(CL_RESOFF), ld64le(CL_RESLEN), hint, 0); }

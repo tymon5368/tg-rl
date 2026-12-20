@@ -77,6 +77,20 @@ import tg_client::rq_get_password(4);
 import tg_client::rq_check_password(4);
 import tg_client::rq_get_self(4);
 import tg_client::rq_logout(4);
+import tg_login::lg_qr_step(4);
+import tg_login::lg_qr_url(4);
+import tg_login::lg_token(4);
+import tg_login::lg_expires(4);
+import tg_login::lg_uid(4);
+import tg_login::lg_qr_render(4);
+import tg_login::lg_qr_login(4);
+import tg_login::lg_send_code(4);
+import tg_login::lg_sign_in(4);
+import tg_login::lg_srp_seed(4);
+import tg_login::lg_password(4);
+import tg_client::cl_scratch(4);
+import tg_client::cl_host_override(4);
+import tg_client::cl_pump(4);
 import tg_qr::qr_encode(4);
 import tg_qr::qr_mask(4);
 import tg_qr::qr_term(4);
@@ -339,6 +353,52 @@ func cmd_session(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+func cmd_login(cmd, out) {
+  // args: host port dc key272(empty = run the key exchange) | 8 config args (4..11) | timeout_ms | flood_max_s | mode | session path | session key hex | mode args...
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+  cl_opt(0, u32arg(13), 0, 0);
+  if (al(15) > 0) { r = cl_session_open(sp_mk(ao(15), al(15)), sp_mk(ao(16), al(16)), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+  if (al(3) == 272) { r = cl_key_set(u32arg(2), ao(3), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+  if (al(3) == 272 && al(0) > 0) {        // mock DC: the same key for every DC and every migration goes to the same host:port
+    let q = 1; while (q <= 5) { if (q != u32arg(2)) { cl_key_set(q, ao(3), 0, 0); } q += 1; }
+    cl_host_override(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+  }
+  let dc = u32arg(2); if (dc == 0) { dc = cl_home(-1, 0, 0, 0); }
+  r = cl_connect(dc, al(0) > 0 ? sp_mk(ao(0), al(0)) : 0, u32arg(1), 0);
+  if (r < 0) { return emit(r, out, 0); }
+  let mode = u32arg(14);
+  let r1 = 0; let r2 = 0; let r3 = 0;
+  zero(out, 512);
+  if (mode == 1) {                       // one exportLoginToken round (+ migration): token + url
+    r1 = lg_qr_step(u32arg(12), 0, 0, 0);
+    st64le(out + 256, lg_expires(0, 0, 0, 0));
+    let tl = lg_token(out + 272, 0, 0, 0);
+    st64le(out + 264, tl);
+    let ul = lg_qr_url(out + 560, 0, 0, 0);
+    st64le(out + 552, ul);
+  }
+  if (mode == 2) { r1 = lg_qr_login(sp_mk(ao(17), al(17)), u32arg(18), u32arg(19), 0); }   // path total_ms flags
+  if (mode == 3) {                       // phone code [password] [seed256]
+    if (al(20) == 256) { lg_srp_seed(ao(20), 0, 0, 0); }
+    r1 = lg_send_code(sp_mk(ao(17), al(17)), 0, 0, 0);
+    if (r1 == 0) { r2 = lg_sign_in(sp_mk(ao(18), al(18)), 0, 0, 0); }
+    if (r2 == 4 && al(19) > 0) { r3 = lg_password(sp_mk(ao(19), al(19)), 0, 0, 0); }
+  }
+  if (mode == 4) {                       // password only (the server already asked for it after QR/code)
+    if (al(20) == 256) { lg_srp_seed(ao(20), 0, 0, 0); }
+    r3 = lg_password(sp_mk(ao(17), al(17)), 0, 0, 0);
+  }
+  st64le(out, r1); st64le(out + 8, r2); st64le(out + 16, r3);
+  st64le(out + 24, lg_uid(0, 0, 0, 0)); st64le(out + 32, cl_dc(0, 0, 0, 0)); st64le(out + 40, cl_home(-1, 0, 0, 0)); st64le(out + 48, cl_fatal(0, 0, 0, 0));
+  cl_rpc_info(out + 56, 0, 0, 0);
+  cl_stats(out + 200, 0, 0, 0);
+  if (al(15) > 0) { cl_session_close(0, 0, 0, 0); }
+  net_close();
+  return emit(0, out, 1024);
+}
+
 func cmd_qr(cmd, out) {
   if (cmd == 70) { // text -> n(8) mask(8) | n*n module bytes
     let n = qr_encode(ao(0), al(0), out + 0x200000, out + 16);
@@ -377,6 +437,7 @@ export func main() {
   else if (cmd >= 50 && cmd < 60) { r = cmd_client(cmd, out); }
   else if (cmd >= 60 && cmd < 70) { r = cmd_session(cmd, out); }
   else if (cmd >= 70 && cmd < 80) { r = cmd_qr(cmd, out); }
+  else if (cmd >= 80 && cmd < 90) { r = cmd_login(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;

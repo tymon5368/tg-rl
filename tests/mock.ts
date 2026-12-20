@@ -67,16 +67,18 @@ export async function withDc(handler: Handler, fn: (port: number, key: Buffer, s
   let srvMid = (BigInt(Math.floor(Date.now() / 1000)) << 32n) | 1n;
   const nextMid = () => (srvMid += 4n);
   const seen: Req[] = [];
-  let buf = Buffer.alloc(0); let init = false;
+  const conns = new WeakMap<object, { buf: Buffer; init: boolean }>();
   const server = Bun.listen({
     hostname: "127.0.0.1", port: 0,
     socket: {
+      open(sock) { conns.set(sock, { buf: Buffer.alloc(0), init: false }); },
       data(sock, data) {
-        buf = Buffer.concat([buf, data]);
-        if (!init) { if (buf.length < 4) return; if (buf.readUInt32LE(0) !== 0xeeeeeeee) { sock.end(); return; } buf = buf.subarray(4); init = true; }
-        while (buf.length >= 4) {
-          const len = buf.readUInt32LE(0); if (buf.length < 4 + len) return;
-          const pkt = buf.subarray(4, 4 + len); buf = buf.subarray(4 + len);
+        const c = conns.get(sock) ?? { buf: Buffer.alloc(0), init: false }; conns.set(sock, c);
+        c.buf = Buffer.concat([c.buf, data]);
+        if (!c.init) { if (c.buf.length < 4) return; if (c.buf.readUInt32LE(0) !== 0xeeeeeeee) { sock.end(); return; } c.buf = c.buf.subarray(4); c.init = true; }
+        while (c.buf.length >= 4) {
+          const len = c.buf.readUInt32LE(0); if (c.buf.length < 4 + len) return;
+          const pkt = c.buf.subarray(4, 4 + len); c.buf = c.buf.subarray(4 + len);
           const m = decryptPacket(key, pkt, 0);
           if (!m.ok) { sock.end(); return; }
           const req: Req = { n: seen.length + 1, mid: m.mid, seq: m.seq, salt: m.salt, sess: m.sess, body: m.body };
