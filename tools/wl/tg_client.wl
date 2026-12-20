@@ -52,7 +52,7 @@ const CL_LGW = 0xC2D0; const CL_SSW = 0xC2C0; const CL_SAVE = 0xC2C8; const CL_Z
 const CL_CUR = 0xDA40;       // 64 scratch for mt_cur
 const AKTMP = 0xD900;        // 288 scratch for auth_out
 const CFGB = 0xC400;         // 8 string slots x 128 bytes: [len(8) | data(120)]
-const RPCMSG = 0xC800;       // 128 bytes of the last rpc_error message
+const RPCMSG = 0xC840;       // 128 bytes of the last rpc_error message (after the replay ring 0xC040..0xC840)
 const KEYS = 0xDF18;         // DC slot n (1..5) at KEYS + n*KSZ = the key slots of the session plaintext (tg_session SSP 0xE000 + 64 + (n-1)*296)
 const KSZ = 296;             // valid(8) | key(256) | key_id(8) | salt(8) | spare(16)
 const SSP = 0xE000;

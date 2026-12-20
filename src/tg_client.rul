@@ -1690,7 +1690,7 @@ $f71_6 = Call 28(49776)
 $f71_7 = Add %out_0 16
 $f71_8 = Call 33($f71_7, %n_4_0)
 $f71_9 = Add %out_0 24
-$f71_10 = Call 35($f71_9, 51200, %n_4_0)
+$f71_10 = Call 35($f71_9, 51264, %n_4_0)
 $f71_11 = Add 24 %n_4_0
 Return $f71_11
 End 0
@@ -2752,7 +2752,7 @@ If $f98_10
 %n_4_2 = 120
 End
 $f98_11 = Call 22(%sp_3_1)
-$f98_12 = Call 35(51200, $f98_11, %n_4_2)
+$f98_12 = Call 35(51264, $f98_11, %n_4_2)
 End
 $f98_13 = Call 33(49776, %n_4_2)
 %v_5_3 = 0
@@ -2767,7 +2767,7 @@ Loop proof=0
 $f98_16 = CmpLt %i_7_5 0
 $f98_15 = MaskNot $f98_16
 If $f98_15
-$f98_17 = Add 51200 %i_7_5
+$f98_17 = Add 51264 %i_7_5
 $f98_18 = RegionLoad u8x1 0 $f98_17
 $f98_19 = Cast $f98_18
 $f98_21 = CmpLt $f98_19 48
@@ -2778,7 +2778,7 @@ End
 End
 $f98_22 = CmpEq %t_10_8 1
 If $f98_22
-$f98_23 = Add 51200 %i_7_5
+$f98_23 = Add 51264 %i_7_5
 $f98_24 = RegionLoad u8x1 0 $f98_23
 $f98_25 = Cast $f98_24
 $f98_27 = CmpGt $f98_25 57
@@ -2791,7 +2791,7 @@ $f98_28 = CmpEq %t_9_7 1
 $f98_29 = MaskNot $f98_28
 BrIf $f98_29 1
 Block
-$f98_30 = Add 51200 %i_7_5
+$f98_30 = Add 51264 %i_7_5
 $f98_31 = RegionLoad u8x1 0 $f98_30
 $f98_32 = Cast $f98_31
 $f98_33 = Sub $f98_32 48
@@ -2834,7 +2834,7 @@ $f99_3 = CmpLt %i_0_0 19
 $f99_4 = MaskNot $f99_3
 BrIf $f99_4 1
 Block
-$f99_5 = Add 51200 %i_0_0
+$f99_5 = Add 51264 %i_0_0
 $f99_6 = RegionLoad u8x1 0 $f99_5
 $f99_7 = Cast $f99_6
 $f99_8 = Add S_DUP.off %i_0_0
@@ -2868,7 +2868,7 @@ $f100_3 = CmpLt %i_0_0 11
 $f100_4 = MaskNot $f100_3
 BrIf $f100_4 1
 Block
-$f100_5 = Add 51200 %i_0_0
+$f100_5 = Add 51264 %i_0_0
 $f100_6 = RegionLoad u8x1 0 $f100_5
 $f100_7 = Cast $f100_6
 $f100_8 = Add S_FLOOD.off %i_0_0
