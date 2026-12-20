@@ -26,6 +26,7 @@ APP_MODS=(
   "${SRC_DIR}/tg_tl.rul"
   "${SRC_DIR}/tg_session.rul"
   "${SRC_DIR}/tg_client.rul"
+  "${SRC_DIR}/tg_api.rul"
   "${SRC_DIR}/tg_qr.rul"
   "${SRC_DIR}/tg_login.rul"
 )

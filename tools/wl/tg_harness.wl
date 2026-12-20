@@ -99,6 +99,32 @@ import tg_qr::qr_encode(4);
 import tg_qr::qr_mask(4);
 import tg_qr::qr_term(4);
 import tg_qr::qr_png(4);
+import tg_client::cl_ws_total(4);
+import tg_api::ap_init(4);
+import tg_api::ap_ob(4);
+import tg_api::ap_peer_put(4);
+import tg_api::ap_peer_get(4);
+import tg_api::ap_peer_count(4);
+import tg_api::ap_peer_at(4);
+import tg_api::ap_catch_up(4);
+import tg_api::ap_state(4);
+import tg_api::ap_state_clear(4);
+import tg_api::ap_poll(4);
+import tg_api::ap_ev_count(4);
+import tg_api::ap_ev_pop(4);
+import tg_api::ap_get_dialogs(4);
+import tg_api::ap_get_history(4);
+import tg_api::ap_get_messages(4);
+import tg_api::ap_search(4);
+import tg_api::ap_send_text(4);
+import tg_api::ap_edit(4);
+import tg_api::ap_delete(4);
+import tg_api::ap_forward(4);
+import tg_api::ap_react(4);
+import tg_api::ap_mark_read(4);
+import tg_api::ap_typing(4);
+import tg_api::ap_pin(4);
+import tg_api::ap_mute(4);
 include "prelude.wl";
 
 const ARGT = 0x4100;
@@ -116,7 +142,7 @@ func parse_args(base, n) {
     let l = ld32be(base + p);
     p += 4;
     if (p + l > n) { return TG_ERR_PROTO; }
-    if (k >= 100) { return TG_ERR_PROTO; }
+    if (k >= 400) { return TG_ERR_PROTO; }
     st32be(ARGT + k * 8, base + p);
     st32be(ARGT + k * 8 + 4, l);
     p += l; k += 1;
@@ -457,6 +483,65 @@ func cmd_qr(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+
+// ---- M3: API scenario. args: 0 host 1 port 2 dc 3 key272|"" 4..11 cfg 12 flood_max 13 session path|"" 14 session key 15 nops | ops: 5 args each (op u32, a b c d: i64 BE (8 bytes) or raw bytes)
+// out: per op: status(i64) | len(i64) | payload (list ops: the records, poll: popped events, rpc error: code,arg,len,msg, state: 6 words)
+func i64a(i) { return ld64be(ao(i)); }
+func cmd_api(cmd, out) {
+  let ws = out + 0x900000;
+  let r = cl_init(ws, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = ap_init((ws + cl_ws_total(0, 0, 0, 0) + 15) & -16, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+  cl_opt(0, u32arg(12), 0, 0);
+  if (al(13) > 0) { r = cl_session_open(sp_mk(ao(13), al(13)), sp_mk(ao(14), al(14)), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+  if (al(3) == 272) {
+    let q = 1; while (q <= 5) { cl_key_set(q, ao(3), 0, 0); q += 1; }
+    cl_host_override(sp_mk(ao(0), al(0)), u32arg(1), 0, 0);
+  }
+  r = cl_connect(u32arg(2), sp_mk(ao(0), al(0)), u32arg(1), 0); if (r < 0) { return emit(r, out, 0); }
+  let nops = u32arg(15); let i = 0; let o = out;
+  while (i < nops && o - out < 0x500000) {
+    let p = 16 + i * 5; let op = u32arg(p);
+    let st = 0; let bl = 0; let pl = o + 16;
+    if (op == 1) { st = ap_get_dialogs(i64a(p + 1), i64a(p + 2), i64a(p + 3), i64a(p + 4)); }
+    else if (op == 2) { st = ap_get_history(i64a(p + 1), i64a(p + 2), i64a(p + 3), i64a(p + 4)); }
+    else if (op == 3) { st = ap_search(i64a(p + 1), sp_mk(ao(p + 2), al(p + 2)), i64a(p + 3), i64a(p + 4)); }
+    else if (op == 4) { st = ap_send_text(i64a(p + 1), sp_mk(ao(p + 2), al(p + 2)), i64a(p + 3), i64a(p + 4)); }
+    else if (op == 5) { st = ap_edit(i64a(p + 1), i64a(p + 2), sp_mk(ao(p + 3), al(p + 3)), i64a(p + 4)); }
+    else if (op == 6) { st = ap_delete(i64a(p + 1), ao(p + 2), i64a(p + 3), i64a(p + 4)); }
+    else if (op == 7) { st = ap_forward(i64a(p + 1), i64a(p + 2), ao(p + 3), i64a(p + 4)); }
+    else if (op == 8) { st = ap_react(i64a(p + 1), i64a(p + 2), sp_mk(ao(p + 3), al(p + 3)), 0); }
+    else if (op == 9) { st = ap_mark_read(i64a(p + 1), i64a(p + 2), 0, 0); }
+    else if (op == 10) { st = ap_typing(i64a(p + 1), i64a(p + 2), 0, 0); }
+    else if (op == 11) { st = ap_pin(i64a(p + 1), i64a(p + 2), i64a(p + 3), i64a(p + 4)); }
+    else if (op == 12) { st = ap_mute(i64a(p + 1), i64a(p + 2), 0, 0); }
+    else if (op == 20) { st = ap_catch_up(0, 0, 0, 0); }
+    else if (op == 21) { st = ap_poll(i64a(p + 1), 0, 0, 0); }
+    else if (op == 22) { ap_state(pl, 0, 0, 0); bl = 48; }
+    else if (op == 23) { st = ap_peer_put(i64a(p + 1), i64a(p + 2), i64a(p + 3), 0); }
+    else if (op == 24) { st = ap_get_messages(i64a(p + 1), ao(p + 2), i64a(p + 3), 0); }
+    else if (op == 25) { st = cl_save(0, 0, 0, 0); }
+    else if (op == 26) { st64le(0xE010, i64a(p + 1)); }
+    else if (op == 27) { st = ap_state_clear(0, 0, 0, 0); }
+    else if (op == 28) { st = cl_home(i64a(p + 1), 0, 0, 0); }
+    else { st = -999; }
+    let list = op == 1 || op == 2 || op == 3 || op == 24;
+    if (list && st > 0) { bl = st; cpy(pl, ap_ob(0, 0, 0, 0), bl); }
+    if (op == 21 || op == 20) {
+      let n = 1;
+      while (n > 0 && bl < 0x200000) { n = ap_ev_pop(pl + bl, 0x100000, 0, 0); if (n > 0) { bl += n; } }
+    }
+    if (st == TG_ERR_RPC) { bl = cl_rpc_info(pl, 0, 0, 0); }
+    st64le(o, st); st64le(o + 8, bl);
+    o += 16 + ((bl + 7) & ~7);
+    i += 1;
+  }
+  net_close();
+  if (al(13) > 0) { cl_session_close(0, 0, 0, 0); }
+  return emit(0, out, o - out);
+}
 export func main() {
   init();
   net_init();
@@ -474,6 +559,7 @@ export func main() {
   else if (cmd >= 60 && cmd < 70) { r = cmd_session(cmd, out); }
   else if (cmd >= 70 && cmd < 80) { r = cmd_qr(cmd, out); }
   else if (cmd >= 80 && cmd < 90) { r = cmd_login(cmd, out); }
+  else if (cmd >= 90 && cmd < 100) { r = cmd_api(cmd, out); }
   else if (cmd == 54) { r = cmd_keepalive(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
