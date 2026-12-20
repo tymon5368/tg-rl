@@ -6,21 +6,31 @@ All modules share three regions exported by `tg_crypto` and imported by the othe
 
 ## `tgm.mem` map
 
+Machine-checked: `scripts/check-mem-map.ts` (CI step "tgm.mem address map") parses the first two columns of this table. Rules: ranges must not overlap each other,
+and every absolute address constant (`const X = 0x2000..0xFFFF`, names not starting with `O_`, which are scratch-relative offsets) declared in `tools/wl/tg_*.wl`
+must lie in a range whose owner column lists that module. The owner column lists every module that may declare constants inside the range (the first is the owner, the rest
+only read it). Add the range here before using a new address.
+
 | Range | Owner | Use |
 |---|---|---|
-| `0x0000..0x1FFF` | tg_crypto | scratch (IGE blocks, HMAC) |
-| `0x2000..0x20FF` | tg_net | fd, sockaddr, last msg_id, time offset, transport header |
-| `0x4000..0x4FFF` | harness only | argv/arg table/status |
-| `0x5000..0xA000` | tg_auth | handshake state: nonces, auth_key (`0x5100`, 256 B), key id (`0x5200`), salt (`0x5208`), packet/working buffers |
+| `0x0000..0x1FFF` | tg_crypto | scratch (IGE blocks, HMAC); not checked (below `0x2000`) |
+| `0x2000..0x21FF` | tg_net | fd, sockaddr, last msg_id, time offset, transport header |
+| `0x4000..0x4FFF` | tg_harness | harness only: argv/arg table (`0x4100`), status (`0x4F00`) |
+| `0x5000..0x50FF` | tg_auth | handshake state: nonces |
+| `0x5100..0x51FF` | tg_auth, tg_mtproto | auth_key (256 B) at `0x5100` (tg_mtproto copies it with `mt_adopt`) |
+| `0x5200..0x9FFF` | tg_auth | key id (`0x5200`), salt (`0x5208`), packet/working buffers, DH state up to `0x95FF` |
+| `0xA000..0xA83F` | tg_mtproto | incoming msg_id replay ring, **a page of its own, nothing else may use it**: counter (`0xA000`) + last 256 accepted server msg_ids (`0xA040..0xA83F`) |
 | `0xB000..0xBFFF` | tg_mtproto | installed key, session id, seq, salt, container cursor, event fields, ack queue |
-| `0xC000..0xC83F` | tg_mtproto | incoming msg_id replay ring: counter (`0xC000`) + last 256 accepted server msg_ids (`0xC040`) |
-| `0xC000..0xC1FF` | tg_tl | decoder state (shares the page with the replay ring header; ring itself lives at `0xC040`+ in M1 builds, see tg_mtproto) |
-| `0xC200..0xC2FF` | tg_client | client state (`CL_LGW 0xC2D0`, `CL_HOVR 0xC2D8` host override len, `CL_HPORT 0xC2E0`, `CL_LTPEND 0xC2E8` pending updateLoginToken) |
-| `0xC400`, `0xD800`, `0xD840`, `0xD900`, `0xDA40` | tg_client | client config block, host buffer, host override (<= 64 B), key scratch, current-event copy |
-| `0xDB00..0xDB9F` | tg_session | session file state |
+| `0xC000..0xC0FF` | tg_tl | decoder state (`D_TAPE 0xC000`, `D_CAP`, `D_N`, `D_ERRID`, `D_END`) |
+| `0xC100..0xC1FF` | tg_client | call-loop window (`W_CUR`, `W_END`, `W_ERR`) |
+| `0xC200..0xC2FF` | tg_client | client state (`CL_*`; `CL_LGW 0xC2D0`, `CL_HOVR 0xC2D8` host override len, `CL_HPORT 0xC2E0`, `CL_LTPEND 0xC2E8` pending updateLoginToken) |
+| `0xC400..0xC8FF` | tg_client | client config block `CFGB` (8 x 128 B, `0xC400..0xC7FF`) and the last rpc_error message `RPCMSG` (`0xC840..0xC8BF`) |
+| `0xD800..0xDAFF` | tg_client | host buffer `HOSTB 0xD800`, host override `HOVB 0xD840` (<= 64 B), key scratch `AKTMP 0xD900`, current-event copy `CL_CUR 0xDA40` |
+| `0xDB00..0xDB9F` | tg_session | session file state (`SS_*`) |
 | `0xDC00..0xDC3F` | tg_qr | QR encoder state |
-| `0xDC40..0xDF17`, `0xDF18` | tg_login | login flow state, SRP keys |
-| `0xE000..` (8192 B) | tg_session | session plaintext: version `+0`, home dc `+8`, user id `+16`, api_id `+24`, **server clock offset `+32`**, updates state blob `+2048` (4096 B) |
+| `0xDC40..0xDF17` | tg_login | login flow state (`LG_*`) |
+| `0xDF18..0xDFFF` | tg_client | `KEYS` base: DC slot n (1..5) is at `KEYS + n*296`, i.e. inside the session plaintext below |
+| `0xE000..0xFFFF` | tg_session, tg_client, tg_login | session plaintext (8192 B, `SSP`): version `+0`, home dc `+8`, user id `+16`, api_id `+24`, **server clock offset `+32`**, key slots `+64..` , updates state blob `+2048` (4096 B) |
 | caller-owned | tg_mtproto | rx/tx packet buffers (`mt_cfg(rx_off, rx_cap, tx_off, tx_cap)`; each needs >= 4096 B, 64 B headroom is used for the hash prefix) |
 
 ## Entry points

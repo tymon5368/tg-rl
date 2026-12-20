@@ -41,6 +41,8 @@ jobs:
           git diff --exit-code -- src tests/tg_harness.rul
       - name: Check + link + build
         run: ./scripts/build.sh
+      - name: tgm.mem address map (no overlapping address constants between modules)
+        run: bun scripts/check-mem-map.ts
       - name: Zero Rust gate
         run: |
           if git ls-files | grep -E '\.rs$|Cargo\.toml$'; then echo "::error::Rust files are not allowed in tg-rl"; exit 1; fi
