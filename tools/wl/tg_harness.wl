@@ -88,6 +88,7 @@ import tg_login::lg_send_code(4);
 import tg_login::lg_sign_in(4);
 import tg_login::lg_srp_seed(4);
 import tg_login::lg_password(4);
+import tg_login::lg_probe(4);
 import tg_client::cl_scratch(4);
 import tg_client::cl_host_override(4);
 import tg_client::cl_pump(4);
@@ -404,6 +405,13 @@ func cmd_login(cmd, out) {
   r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
   cl_opt(0, u32arg(13), 0, 0);
   if (al(15) > 0) { r = cl_session_open(sp_mk(ao(15), al(15)), sp_mk(ao(16), al(16)), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+  if (u32arg(14) == 6) {                 // diagnostics only: which DC slots hold an auth key (bit d), no network
+    let q = 1; let bits = 0; while (q <= 5) { if (cl_key_get(q, out + 0x800, 0, 0) == 272) { bits = bits | (1 << q); } q += 1; }
+    zero(out + 0x800, 272);
+    zero(out, 512); st64le(out + 40, cl_home(-1, 0, 0, 0)); st64le(out + 96, bits);
+    cl_session_close(0, 0, 0, 0);
+    return emit(0, out, 1024);
+  }
   if (al(3) == 272) { r = cl_key_set(u32arg(2), ao(3), 0, 0); if (r < 0) { return emit(r, out, 0); } }
   if (al(3) == 272 && al(0) > 0) {        // mock DC: the same key for every DC and every migration goes to the same host:port
     let q = 1; while (q <= 5) { if (q != u32arg(2)) { cl_key_set(q, ao(3), 0, 0); } q += 1; }
@@ -434,6 +442,7 @@ func cmd_login(cmd, out) {
     if (al(20) == 256) { lg_srp_seed(ao(20), 0, 0, 0); }
     r3 = lg_password(sp_mk(ao(17), al(17)), 0, 0, 0);
   }
+  if (mode == 5) { r3 = lg_probe(0, 0, 0, 0); }     // getPassword only (read-only: never counts as a password attempt)
   st64le(out, r1); st64le(out + 8, r2); st64le(out + 16, r3);
   st64le(out + 24, lg_uid(0, 0, 0, 0)); st64le(out + 32, cl_dc(0, 0, 0, 0)); st64le(out + 40, cl_home(-1, 0, 0, 0)); st64le(out + 48, cl_fatal(0, 0, 0, 0));
   cl_rpc_info(out + 56, 0, 0, 0);
