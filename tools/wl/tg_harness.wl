@@ -77,6 +77,10 @@ import tg_client::rq_get_password(4);
 import tg_client::rq_check_password(4);
 import tg_client::rq_get_self(4);
 import tg_client::rq_logout(4);
+import tg_qr::qr_encode(4);
+import tg_qr::qr_mask(4);
+import tg_qr::qr_term(4);
+import tg_qr::qr_png(4);
 include "prelude.wl";
 
 const ARGT = 0x4100;
@@ -335,6 +339,28 @@ func cmd_session(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+func cmd_qr(cmd, out) {
+  if (cmd == 70) { // text -> n(8) mask(8) | n*n module bytes
+    let n = qr_encode(ao(0), al(0), out + 0x200000, out + 16);
+    if (n < 0) { return emit(n, 0, 0); }
+    st64le(out, n); st64le(out + 8, qr_mask(0, 0, 0, 0));
+    return emit(0, out, 16 + n * n);
+  }
+  if (cmd == 71) { // text quiet -> terminal rendering
+    let n = qr_encode(ao(0), al(0), out + 0x200000, out + 0x100000);
+    if (n < 0) { return emit(n, 0, 0); }
+    let w = qr_term(out + 0x100000, n, u32arg(1), out);
+    return emit(w < 0 ? w : 0, out, w < 0 ? 0 : w);
+  }
+  if (cmd == 72) { // text scale quiet -> PNG
+    let n = qr_encode(ao(0), al(0), out + 0x200000, out + 0x100000);
+    if (n < 0) { return emit(n, 0, 0); }
+    let w = qr_png(out + 0x100000, n, u32arg(1) | (u32arg(2) << 8), out + 0x300000);
+    return emit(w < 0 ? w : 0, out + 0x300000, w < 0 ? 0 : w);
+  }
+  return emit(-999, 0, 0);
+}
+
 export func main() {
   init();
   net_init();
@@ -350,6 +376,7 @@ export func main() {
   else if (cmd >= 40 && cmd < 50) { r = cmd_tl(cmd, out); }
   else if (cmd >= 50 && cmd < 60) { r = cmd_client(cmd, out); }
   else if (cmd >= 60 && cmd < 70) { r = cmd_session(cmd, out); }
+  else if (cmd >= 70 && cmd < 80) { r = cmd_qr(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;
