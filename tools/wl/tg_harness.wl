@@ -42,6 +42,12 @@ import tg_tl::tl_cfg(4);
 import tg_tl::tl_decode(4);
 import tg_tl::tl_count(4);
 import tg_tl::tl_errid(4);
+import tg_client::cl_session_open(4);
+import tg_client::cl_save(4);
+import tg_client::cl_session_close(4);
+import tg_client::cl_home(4);
+import tg_client::cl_state(4);
+import tg_client::cl_sleep(4);
 import tg_client::cl_init(4);
 import tg_client::cl_set(4);
 import tg_client::cl_opt(4);
@@ -302,6 +308,33 @@ func cmd_client(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+func cmd_session(cmd, out) {
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  r = cl_session_open(sp_mk(ao(0), al(0)), sp_mk(ao(1), al(1)), 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  let mode = u32arg(2);
+  if (mode == 0) { // write: home dc=2, DC3 key blob (arg3, 272 B), state pattern (arg4)
+    cl_home(2, 0, 0, 0);
+    cl_key_set(3, ao(3), 0, 0);
+    cpy(cl_state(0, 0, 0, 0), ao(4), al(4));
+    let w = cl_save(0, 0, 0, 0);
+    cl_session_close(0, 0, 0, 0);
+    return emit(w < 0 ? w : r, out, 0);
+  }
+  if (mode == 1) { // read: home(8) | DC3 slot (272, or 0 bytes if empty) | state(4096)
+    st64le(out, cl_home(-1, 0, 0, 0));
+    let k = cl_key_get(3, out + 8, 0, 0);
+    st64le(out + 8 + 272, k);
+    cpy(out + 8 + 280, cl_state(0, 0, 0, 0), 4096);
+    cl_session_close(0, 0, 0, 0);
+    return emit(r, out, 8 + 280 + 4096);
+  }
+  if (mode == 2) { cl_sleep(u32arg(3), 0, 0, 0); cl_session_close(0, 0, 0, 0); return emit(r, out, 0); }
+  cl_session_close(0, 0, 0, 0);
+  return emit(-999, 0, 0);
+}
+
 export func main() {
   init();
   net_init();
@@ -316,6 +349,7 @@ export func main() {
   if (cmd < 30) { r = cmd_crypto(cmd, out); }
   else if (cmd >= 40 && cmd < 50) { r = cmd_tl(cmd, out); }
   else if (cmd >= 50 && cmd < 60) { r = cmd_client(cmd, out); }
+  else if (cmd >= 60 && cmd < 70) { r = cmd_session(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;

@@ -18,6 +18,10 @@ import tg_mtproto::mt_flush_acks(4);
 import tg_mtproto::mt_new_session(0);
 import tg_tl::tl_cfg(4);
 import tg_tl::tl_decode(4);
+import tg_mtproto::mt_get_salt(4);
+import tg_session::ss_open(4);
+import tg_session::ss_save(4);
+import tg_session::ss_close(4);
 ffi f_uncompress "libz.so.1" "uncompress" (mut, mut, ro, i) -> i32;
 ffi f_crc32 "libz.so.1" "crc32" (i, ro, i) -> i64;
 ffi f_usleep "libc.so.6" "usleep" (i) -> i32;
@@ -40,16 +44,17 @@ const CL_GZ = 0xC220; const CL_GZCAP = 0xC228; const CL_INITED = 0xC230; const C
 const CL_RESOFF = 0xC240; const CL_RESLEN = 0xC248; const CL_FLOODMAX = 0xC250; const CL_FATAL = 0xC258;
 const CL_RPCCODE = 0xC260; const CL_RPCARG = 0xC268; const CL_RPCLEN = 0xC270; const CL_APIID = 0xC278;
 const CL_NUPD = 0xC280; const CL_NSALT = 0xC288; const CL_NRESEND = 0xC290; const CL_BADCODE = 0xC298;
-const CL_ZRC = 0xC2A0; const CL_ULAST = 0xC2A8; const CL_ULAST_LEN = 0xC2B0; const CL_NSESSION = 0xC2B8;
+const CL_SSW = 0xC2C0; const CL_SAVE = 0xC2C8; const CL_ZRC = 0xC2A0; const CL_ULAST = 0xC2A8; const CL_ULAST_LEN = 0xC2B0; const CL_NSESSION = 0xC2B8;
 const CL_CUR = 0xDA40;       // 64 scratch for mt_cur
 const AKTMP = 0xD900;        // 288 scratch for auth_out
 const CFGB = 0xC400;         // 8 string slots x 128 bytes: [len(8) | data(120)]
 const RPCMSG = 0xC800;       // 128 bytes of the last rpc_error message
-const KEYS = 0xD000;         // 6 DCs x 288: valid(8) | key(256) | key_id(8) | salt(8) | spare(8)
-const KSZ = 288;
+const KEYS = 0xDF18;         // DC slot n (1..5) at KEYS + n*KSZ = the key slots of the session plaintext (tg_session SSP 0xE000 + 64 + (n-1)*296)
+const KSZ = 296;             // valid(8) | key(256) | key_id(8) | salt(8) | spare(16)
+const SSP = 0xE000;
 const HOSTB = 0xD800;        // 64 scratch for host strings
 const REQ_SZ = 1048576; const WRAP_SZ = 1048576; const GZ_SZ = 4194304; const RX_SZ = 2097152; const TX_SZ = 1048576; const TAPE_RECS = 65536;
-const WS_TOTAL = 10485760;
+const WS_TOTAL = 10485760 + 65536;   // + 64 KiB scratch for the session file
 
 // well-known production DCs (IPv4:443); the live list comes from help.getConfig
 data DCIPS str "149.154.175.53  149.154.167.50  149.154.175.100 149.154.167.91  91.108.56.130   ";
@@ -101,7 +106,8 @@ export func cl_init(ws_off, z, z2, z3) {
   let tape = tx + TX_SZ + REQ_SZ + WRAP_SZ + GZ_SZ;
   r = mt_cfg(rx, RX_SZ, tx, TX_SZ); if (r < 0) { return r; }
   r = tl_cfg(tape, TAPE_RECS, 0, 0); if (r < 0) { return r; }
-  zero(CFGB, 1024); zero(KEYS, KSZ * 6);
+  zero(CFGB, 1024); zero(KEYS, 0xE800 - KEYS);
+  st64le(CL_SSW, ws_off + 10485760); st64le(CL_SAVE, 0);
   set_default(2, 0x6c722d6774, 0);         // device_model "tg-rl"
   set_default(3, 0x78756e694c, 0);         // system_version "Linux"
   set_default(4, 0x302e31, 0);             // app_version "1.0"
@@ -159,10 +165,29 @@ export func cl_connect(dc, host_span, port, z) {
     cpy(b + 8, AKTMP, 272); st64le(b, 1);
     f_cleanse(@mem(AKTMP, 288), 288);
     r = mt_adopt(0, 0, 0, 0); if (r < 0) { return r; }
+    if (ld64le(CL_SAVE) == 1) { r = cl_save(0, 0, 0, 0); if (r < 0) { return r; } }
   }
   st64le(CL_DC, dc); st64le(CL_INITED, 0);
   return 0;
 }
+// ---- session file ----
+// path_span: session file (one per app + account); key_span: 64 hex chars (env TG_SESSION_KEY) or empty (-> <path>.key). 0 = loaded, 1 = new.
+export func cl_session_open(path_span, key_span, z, z2) {
+  let r = ss_open(path_span, key_span, ld64le(CL_SSW), 0);
+  if (r >= 0) { st64le(CL_SAVE, 1); }
+  return r;
+}
+// persist keys + the current server salt of the connected DC (+ whatever the caller wrote into the home/state area)
+export func cl_save(z, z1, z2, z3) {
+  if (ld64le(CL_SAVE) != 1) { return TG_ERR_STATE; }
+  let dc = ld64le(CL_DC);
+  if (dc >= 1 && dc <= 5 && ld64le(KEYS + dc * KSZ) == 1) { mt_get_salt(KEYS + dc * KSZ + 8 + 264, 0, 0, 0); }
+  return ss_save(0, 0, 0, 0);
+}
+export func cl_session_close(z, z1, z2, z3) { st64le(CL_SAVE, 0); return ss_close(0, 0, 0, 0); }
+export func cl_home(dc, z, z2, z3) { if (dc >= 0) { st64le(SSP + 8, dc); } return ld64le(SSP + 8); }
+export func cl_state(z, z1, z2, z3) { return SSP + 2048; }   // opaque 4096-byte blob persisted with the session (M3: update state)
+export func cl_sleep(ms, z, z2, z3) { while (ms > 0) { let c = ms; if (c > 250) { c = 250; } f_usleep(c * 1000); ms -= c; } return 0; }
 export func cl_close(z, z1, z2, z3) { net_close(); return 0; }
 
 // ---- request builders: body is written at the request buffer, the length is returned ----
