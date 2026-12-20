@@ -42,6 +42,35 @@ import tg_tl::tl_cfg(4);
 import tg_tl::tl_decode(4);
 import tg_tl::tl_count(4);
 import tg_tl::tl_errid(4);
+import tg_client::cl_init(4);
+import tg_client::cl_set(4);
+import tg_client::cl_opt(4);
+import tg_client::cl_req(4);
+import tg_client::cl_res_off(4);
+import tg_client::cl_fatal(4);
+import tg_client::cl_stats(4);
+import tg_client::cl_rpc_info(4);
+import tg_client::cl_key_get(4);
+import tg_client::cl_key_set(4);
+import tg_client::cl_key_drop(4);
+import tg_client::cl_dc(4);
+import tg_client::cl_connect(4);
+import tg_client::cl_close(4);
+import tg_client::cl_call(4);
+import tg_client::cl_decode(4);
+import tg_client::cl_wrap(4);
+import tg_client::cl_wrap_off(4);
+import tg_client::cl_gunzip(4);
+import tg_client::cl_gz_off(4);
+import tg_client::rq_getconfig(4);
+import tg_client::rq_export_login_token(4);
+import tg_client::rq_import_login_token(4);
+import tg_client::rq_send_code(4);
+import tg_client::rq_sign_in(4);
+import tg_client::rq_get_password(4);
+import tg_client::rq_check_password(4);
+import tg_client::rq_get_self(4);
+import tg_client::rq_logout(4);
 include "prelude.wl";
 
 const ARGT = 0x4100;
@@ -205,6 +234,74 @@ func cmd_tl(cmd, out) {
   return emit(-999, 0, 0);
 }
 
+func cl_cfg_args(base) {   // args base..base+7 : api_id(u32) api_hash device system_ver app_ver sys_lang lang_pack lang_code
+  cl_set(0, 0, 0, u32arg(base));
+  let k = 1;
+  while (k <= 7) { let e = cl_set(k, ao(base + k), al(base + k), 0); if (e < 0) { return e; } k += 1; }
+  return 0;
+}
+func cmd_client(cmd, out) {
+  let r = cl_init(out + 0x900000, 0, 0, 0);
+  if (r < 0) { return emit(r, out, 0); }
+  if (cmd == 50) { // request builder: kind api_id api_hash a3 a4 a5 -> request bytes
+    cl_set(0, 0, 0, u32arg(1)); cl_set(1, ao(2), al(2), 0);
+    let k = u32arg(0);
+    if (k == 1) { r = rq_getconfig(0, 0, 0, 0); }
+    else if (k == 2) { r = rq_export_login_token(0, 0, 0, 0); }
+    else if (k == 3) { r = rq_import_login_token(ao(3), al(3), 0, 0); }
+    else if (k == 4) { r = rq_send_code(ao(3), al(3), 0, 0); }
+    else if (k == 5) { r = rq_sign_in(sp_mk(ao(3), al(3)), sp_mk(ao(4), al(4)), sp_mk(ao(5), al(5)), 0); }
+    else if (k == 6) { r = rq_get_password(0, 0, 0, 0); }
+    else if (k == 7) { r = rq_check_password(ao(3), sp_mk(ao(4), al(4)), sp_mk(ao(5), al(5)), 0); }
+    else if (k == 8) { r = rq_get_self(0, 0, 0, 0); }
+    else if (k == 9) { r = rq_logout(0, 0, 0, 0); }
+    else { return emit(TG_ERR_ARG, out, 0); }
+    if (r < 0) { return emit(r, out, 0); }
+    cpy(out, cl_req(0, 0, 0, 0), r);
+    return emit(r, out, r);
+  }
+  if (cmd == 51) { // wrapper: 8 config args + body -> invokeWithLayer(initConnection(...))
+    r = cl_cfg_args(0); if (r < 0) { return emit(r, out, 0); }
+    r = cl_wrap(ao(8), al(8), 0, 0);
+    if (r < 0) { return emit(r, out, 0); }
+    cpy(out, cl_wrap_off(0, 0, 0, 0), r);
+    return emit(r, out, r);
+  }
+  if (cmd == 52) { // gunzip_packed body -> inflated bytes
+    r = cl_gunzip(ao(0), al(0), 0, 0);
+    if (r < 0) { return emit(r, out, 0); }
+    cpy(out, cl_gz_off(0, 0, 0, 0), r);
+    return emit(r, out, r);
+  }
+  if (cmd == 53) { // calls: host port dc key272(empty = run the key exchange) | 8 config args (4..11) | timeout_ms | flood_max_s | body...
+    r = cl_cfg_args(4); if (r < 0) { return emit(r, out, 0); }
+    cl_opt(0, u32arg(13), 0, 0);
+    if (al(3) == 272) { r = cl_key_set(u32arg(2), ao(3), 0, 0); if (r < 0) { return emit(r, out, 0); } }
+    r = cl_connect(u32arg(2), sp_mk(ao(0), al(0)), u32arg(1), 0);
+    if (r < 0) { return emit(r, out, 0); }
+    let i = 14; let n = ld64le(0x4E00); let calls = 0;
+    while (i < n) {
+      r = cl_call(ao(i), al(i), u32arg(12), 0);
+      calls += 1;
+      if (r < 0 && i + 1 < n) { break; }
+      i += 1;
+    }
+    cl_stats(out, 0, 0, 0);
+    st64le(out + 48, cl_fatal(0, 0, 0, 0));
+    cl_rpc_info(out + 80, 0, 0, 0);
+    let m = 0;
+    if (r >= 0) {
+      cpy(out + 240, cl_res_off(0, 0, 0, 0), r);
+      m = r;
+      let c = cl_decode(0, 0, 0, 0);
+      st64le(out + 56, c); st64le(out + 64, tl_count(0, 0, 0, 0)); st64le(out + 72, tl_errid(0, 0, 0, 0));
+    }
+    net_close();
+    return emit(r, out, 240 + m);
+  }
+  return emit(-999, 0, 0);
+}
+
 export func main() {
   init();
   net_init();
@@ -218,6 +315,7 @@ export func main() {
   let r = 0;
   if (cmd < 30) { r = cmd_crypto(cmd, out); }
   else if (cmd >= 40 && cmd < 50) { r = cmd_tl(cmd, out); }
+  else if (cmd >= 50 && cmd < 60) { r = cmd_client(cmd, out); }
   else { r = cmd_net(cmd, out); }
   sys_exit(0);
   return 0;

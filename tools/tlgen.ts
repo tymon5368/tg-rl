@@ -140,7 +140,7 @@ export function buildTable(ctors: Decl[]): Buffer {
   return out;
 }
 
-const toConst = (s: string) => s.replace(/\./g, "_").replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+const toConst = (s: string) => s.replace(/\./g, "_");
 
 // Declarations whose id is not the CRC32 of the text as shipped in the gramjs copy of the schema: generic functions
 // ({X:Type}) and constructors that were `bytes` in Telegram's source. The ids themselves are explicit in the schema.

@@ -1,1 +1,30 @@
-# names whose ids/field indexes tlgen exports as C_*/M_*/F_* wl constants
+# names whose ids/field indexes tlgen exports as C_*/M_*/F_* wl constants (constructors C_, functions M_)
+rpc_error
+invokeWithLayer
+initConnection
+help.getConfig
+config
+dcOption
+auth.exportLoginToken
+auth.importLoginToken
+auth.loginToken
+auth.loginTokenMigrateTo
+auth.loginTokenSuccess
+auth.sendCode
+codeSettings
+auth.sentCode
+auth.sentCodeSuccess
+auth.signIn
+auth.authorization
+auth.authorizationSignUpRequired
+account.getPassword
+account.password
+auth.checkPassword
+inputCheckPasswordSRP
+passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow
+users.getUsers
+inputUserSelf
+user
+userEmpty
+auth.logOut
+updateLoginToken
