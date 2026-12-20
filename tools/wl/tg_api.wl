@@ -860,10 +860,11 @@ func state_from(sr) {
   return 0;
 }
 func diff_user_events(vec, chats, users) { harvest(users, chats, 1); return 0; }
-// one getDifference round; 1 = more, 0 = caught up, < 0 error
-func diff_step() {
+// one getDifference request; lim > 0 asks for at most lim updates (pts_total_limit, flags.0). 1 = more, 0 = caught up, < 0 error
+func diff_ask(lim) {
   let b = rq_begin();
-  w_u32(M_updates_getDifference); w_u32(0); w_u32(ld64le(ST + 8)); w_u32(ld64le(ST + 24)); w_u32(ld64le(ST + 16));
+  if (lim > 0) { w_u32(M_updates_getDifference); w_u32(1); w_u32(ld64le(ST + 8)); w_u32(lim); w_u32(ld64le(ST + 24)); w_u32(ld64le(ST + 16)); }
+  else { w_u32(M_updates_getDifference); w_u32(0); w_u32(ld64le(ST + 8)); w_u32(ld64le(ST + 24)); w_u32(ld64le(ST + 16)); }
   let r = api_rpc(w_done(b)); if (r < 0) { return r; }
   let id = tid(0);
   ev_begin();
@@ -885,12 +886,27 @@ func diff_step() {
   ev_end();
   return more;
 }
+// A getDifference answer that does not fit the client's inflate buffer (TOO_BIG, B4) is asked again for fewer updates (100, then 10).
+// If even that is too big the gap is treated like differenceTooLong: take getState as the new baseline and tell the host to resync (record 30).
+func diff_step() {
+  let r = diff_ask(0);
+  if (r == TG_ERR_TOO_BIG) { r = diff_ask(100); }
+  if (r == TG_ERR_TOO_BIG) { r = diff_ask(10); }
+  if (r == TG_ERR_TOO_BIG) {
+    let r2 = fetch_state(); if (r2 < 0) { return r2; }
+    ev_begin(); let p = rec_open(30, 1); rec_close(p); ev_end();
+    st64le(AP_DIRTY, 1);
+    return 0;
+  }
+  return r;
+}
 // What to do with a channel whose getChannelDifference failed with `r`:
 // 0 = propagate (transport error, 401 AUTH_*: the whole session is the problem, the host must see it)
 // 1 = drop the channel (permanent 4xx: CHANNEL_PRIVATE, CHANNEL_INVALID, CHAT_FORBIDDEN...)
 // 2 = transient server error (5xx and the like): keep it queued, try the others first, retry on a later poll
 // 3 = FLOOD_WAIT longer than the client's flood limit: nothing is asked for that many seconds
 func chan_err_class(r) {
+  if (r == TG_ERR_TOO_BIG) { return 1; }                              // answer larger than the inflate buffer even with a small limit: this channel cannot be fetched
   if (r != TG_ERR_RPC) { return 0; }
   let c = ld64le(CL_RPCCODE);
   if (c == 420) { return 3; }
@@ -914,11 +930,11 @@ func chq_rotate_top() {
   st64le(q, top);
   return 0;
 }
-// channel catch-up; 1 = more, 0 = done
-func chdiff_step(cid) {
+// channel catch-up request with at most lim messages; 1 = more, 0 = done
+func chdiff_ask(cid, lim) {
   let a = ch_find(cid); let pts = a == 0 ? 1 : ld64le(a + 8);
   let b = rq_begin();
-  w_u32(M_updates_getChannelDifference); w_u32(0); w_input_channel(cid); w_u32(C_channelMessagesFilterEmpty); w_u32(pts); w_u32(100);
+  w_u32(M_updates_getChannelDifference); w_u32(0); w_input_channel(cid); w_u32(C_channelMessagesFilterEmpty); w_u32(pts); w_u32(lim);
   let r = api_rpc(w_done(b)); if (r < 0) { return r; }
   let id = tid(0);
   ev_begin();
@@ -939,6 +955,13 @@ func chdiff_step(cid) {
   } else { ev_end(); return TG_ERR_PROTO; }
   ev_end();
   return more;
+}
+// an answer too big for the inflate buffer (TOO_BIG, B4) is asked again with a smaller limit (100, 20, 5), then the channel is dropped (class 1)
+func chdiff_step(cid) {
+  let r = chdiff_ask(cid, 100);
+  if (r == TG_ERR_TOO_BIG) { r = chdiff_ask(cid, 20); }
+  if (r == TG_ERR_TOO_BIG) { r = chdiff_ask(cid, 5); }
+  return r;
 }
 // no persisted state -> getState (becomes the baseline; nothing older is replayed)
 func fetch_state() {
@@ -1067,7 +1090,11 @@ export func ap_poll(timeout_ms, z, z1, z2) {
     if (k < 0) { return k; }
     drain_uq();
   }
-  if (ld64le(AP_NEEDDIFF) != 0 || ld64le(AP_CHQ) > 0 || ld64le(AP_CHOVF) != 0) { let r = run_catchup(); if (r < 0) { return r; } }
+  if (ld64le(AP_NEEDDIFF) != 0 || ld64le(AP_CHQ) > 0 || ld64le(AP_CHOVF) != 0) {
+    let r = run_catchup();
+    // events already queued are delivered; the pending catch-up state stays set, so the error resurfaces on the next poll
+    if (r < 0) { if (ld64le(AP_EQN) > n0) { save_if_dirty(); return ld64le(AP_EQN) - n0; } return r; }
+  }
   save_if_dirty();
   return ld64le(AP_EQN) - n0;
 }
