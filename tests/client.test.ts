@@ -73,12 +73,16 @@ describe("request builder / wrapper without gramjs", () => {
 describe("gzip_packed result", () => {
   const packed = (raw: Buffer) => Buffer.concat([le32(0x3072cfa1), tlstr(zlib.gzipSync(raw))]);
   test("inflates and verifies CRC32/ISIZE", () => {
-    for (const n of [1, 17, 500, 70000, 3_000_000]) {
+    for (const n of [1, 17, 500, 70000, 1_900_000]) {   // the inflate buffer is 2 MiB (RSale worker RSS budget)
       const raw = Buffer.alloc(n); for (let i = 0; i < n; i++) raw[i] = (i * 31 + (i >> 8)) & 255;
       const r = run(52, [packed(raw)], { timeout: 30000 });
       expect(r.status).toBe(n);
       expect(Buffer.from(r.out.subarray(0, n)).equals(raw)).toBe(true);
     }
+  });
+  test("a result that inflates past the 2 MiB buffer is refused (TOO_BIG), never truncated", () => {
+    const raw = Buffer.alloc(3_000_000, 5);
+    expect(run(52, [packed(raw)], { timeout: 30000 }).status).toBe(-7);
   });
   test("corrupt streams are rejected (bad crc, truncated, not gzip, bomb size)", () => {
     const raw = crypto.randomBytes(2000);

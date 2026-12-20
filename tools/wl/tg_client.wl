@@ -49,7 +49,7 @@ const CL_RPCCODE = 0xC260; const CL_RPCARG = 0xC268; const CL_RPCLEN = 0xC270; c
 const CL_NUPD = 0xC280; const CL_NSALT = 0xC288; const CL_NRESEND = 0xC290; const CL_BADCODE = 0xC298;
 const CL_LTPEND = 0xC2E8; const CL_HOVR = 0xC2D8; const CL_HPORT = 0xC2E0; const HOVB = 0xD840;
 const CL_LGW = 0xC2D0; const CL_SSW = 0xC2C0; const CL_SAVE = 0xC2C8; const CL_ZRC = 0xC2A0; const CL_ULAST = 0xC2A8; const CL_ULAST_LEN = 0xC2B0; const CL_NSESSION = 0xC2B8;
-const CL_UQ = 0xC2F0; const CL_UQH = 0xC2F8; const CL_UQT = 0xC300; const CL_UQLOST = 0xC308; const UQ_SZ = 1048576;   // M3: queue of raw server updates
+const CL_UQ = 0xC2F0; const CL_UQH = 0xC2F8; const CL_UQT = 0xC300; const CL_UQLOST = 0xC308; const UQ_SZ = 262144;   // M3: queue of raw server updates
 const CL_CUR = 0xDA40;       // 64 scratch for mt_cur
 const AKTMP = 0xD900;        // 288 scratch for auth_out
 const CFGB = 0xC400;         // 8 string slots x 128 bytes: [len(8) | data(120)]
@@ -58,9 +58,9 @@ const KEYS = 0xDF18;         // DC slot n (1..5) at KEYS + n*KSZ = the key slots
 const KSZ = 296;             // valid(8) | key(256) | key_id(8) | salt(8) | spare(16)
 const SSP = 0xE000;
 const HOSTB = 0xD800;        // 64 scratch for host strings
-const REQ_SZ = 1048576; const WRAP_SZ = 1048576; const GZ_SZ = 4194304; const RX_SZ = 2097152; const TX_SZ = 1048576; const TAPE_RECS = 65536;
+const REQ_SZ = 1048576; const WRAP_SZ = 1048576; const GZ_SZ = 2097152; const RX_SZ = 2097152; const TX_SZ = 1048576; const TAPE_RECS = 65536;
 const LG_SZ = 0xA0000;               // login scratch (SRP numbers, QR workspace, PNG)
-const WS_TOTAL = 10485760 + 65536 + LG_SZ + UQ_SZ;   // + 64 KiB scratch for the session file + login scratch + the update queue
+const WS_TOTAL = 8388608 + 65536 + LG_SZ + UQ_SZ;   // + 64 KiB scratch for the session file + login scratch + the update queue
 
 // well-known production DCs (IPv4:443); the live list comes from help.getConfig
 data DCIPS str "149.154.175.53  149.154.167.50  149.154.175.100 149.154.167.91  91.108.56.130   ";
@@ -113,8 +113,8 @@ export func cl_init(ws_off, z, z2, z3) {
   r = mt_cfg(rx, RX_SZ, tx, TX_SZ); if (r < 0) { return r; }
   r = tl_cfg(tape, TAPE_RECS, 0, 0); if (r < 0) { return r; }
   zero(CFGB, 1024); zero(KEYS, 0xE800 - KEYS);
-  st64le(CL_SSW, ws_off + 10485760); st64le(CL_SAVE, 0); st64le(CL_LGW, ws_off + 10485760 + 65536);
-  st64le(CL_UQ, ws_off + 10485760 + 65536 + LG_SZ); st64le(CL_UQH, 0); st64le(CL_UQT, 0); st64le(CL_UQLOST, 0);
+  st64le(CL_SSW, ws_off + 8388608); st64le(CL_SAVE, 0); st64le(CL_LGW, ws_off + 8388608 + 65536);
+  st64le(CL_UQ, ws_off + 8388608 + 65536 + LG_SZ); st64le(CL_UQH, 0); st64le(CL_UQT, 0); st64le(CL_UQLOST, 0);
   set_default(2, 0x6c722d6774, 0);         // device_model "tg-rl"
   set_default(3, 0x78756e694c, 0);         // system_version "Linux"
   set_default(4, 0x302e31, 0);             // app_version "1.0"
