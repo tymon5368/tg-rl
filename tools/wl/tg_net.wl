@@ -227,7 +227,8 @@ export func tp_recv(off, cap, timeout_ms, z) {
   let len = ld32le(N_HDR);
   if (len <= 0 || len > MAX_PKT || (len & 3) != 0) { net_close(); return TG_ERR_PROTO; }
   if (len > cap) { net_close(); return TG_ERR_TOO_BIG; }
-  r = net_recv(off, len, 15000, 0);
+  let body_tmo = timeout_ms > 30000 ? timeout_ms : 30000;
+  r = net_recv(off, len, body_tmo, 0);
   if (r < 0) { if (r == TG_ERR_TIMEOUT) { r = TG_ERR_TRUNC; } net_close(); return r; }
   if (len == 4) {
     let code = ld32le(off);

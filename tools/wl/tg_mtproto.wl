@@ -87,6 +87,8 @@ export func mt_get_session(out, z, z2, z3) { cpy(out, M_SESS, 8); return 8; }
 export func mt_set_session(off, seq, z, z2) { cpy(M_SESS, off, 8); st64le(M_SEQ, seq); st64le(M_HAVE, 1); return 0; }
 export func mt_get_seq(z, z1, z2, z3) { return ld64le(M_SEQ); }
 export func mt_last(z, z1, z2, z3) { return ld64le(M_LASTID); }
+export func mt_nack(z, z1, z2, z3) { return ld64le(M_NACK); }
+func now_ms() { return sys_clock(1) / 1000000; }
 export func mt_cur(out, z, z2, z3) { st64le(out, ld64le(M_RMID)); st64le(out + 8, ld64le(M_RSEQ)); st64le(out + 16, ld64le(M_ROFF)); st64le(out + 24, ld64le(M_RLEN)); st64le(out + 32, ld64le(M_UPID)); st64le(out + 40, ld64le(M_BADID)); st64le(out + 48, ld64le(M_ERR)); st64le(out + 56, ld64le(M_RPCERR)); return 64; }
 
 // derive aes key/iv for msg_key at M_MK ; x = 0 (client->server) or 8 (server->client)
@@ -247,14 +249,23 @@ const EV_SESSION = 7;   // new_session_created
 
 // Wait for the next meaningful event. Service messages are consumed here. Returns an EV_* kind or an error.
 export func mt_poll(timeout_ms, z, z2, z3) {
-  let first = 1; let drops = 0;
+  let deadline = timeout_ms > 0 ? (now_ms() + timeout_ms) : 0;
+  let first = 1; let drops = 0; let svc = 0;
   while (1) {
     let have = 0;
     if (ld64le(M_CPOS) != 0) { have = container_next(); if (have < 0) { return have; } }
     if (have == 0) {
-      let r = recv_packet(first ? timeout_ms : 1);
-      if (r == 1) { drops += 1; if (drops >= 16) { return EV_NONE; } continue; }   // replayed / stale / malformed msg_id: ignore, keep waiting
+      let wait_ms = 0;
+      if (timeout_ms > 0) {
+        if (first) { wait_ms = timeout_ms; }
+        else {
+          wait_ms = deadline - now_ms();
+          if (wait_ms <= 0) { return EV_NONE; }
+        }
+      }
+      let r = recv_packet(wait_ms);
       first = 0;
+      if (r == 1) { drops += 1; if (drops >= 16) { return EV_NONE; } continue; }   // replayed / stale / malformed msg_id: ignore, keep waiting
       if (r == TG_ERR_TIMEOUT) { return EV_NONE; }
       if (r < 0) { return r; }
       let off = ld64le(M_ROFF); let l = ld64le(M_RLEN);
@@ -268,7 +279,11 @@ export func mt_poll(timeout_ms, z, z2, z3) {
     let off = ld64le(M_ROFF); let l = ld64le(M_RLEN);
     if ((seq & 1) != 0) { queue_ack(mid); }
     let ctor = ld32le(off);
-    if (ctor == 0x62d6b459) { continue; }                       // msgs_ack
+    if (ctor == 0x62d6b459) {                                   // msgs_ack
+      svc += 1;
+      if (svc >= 64) { return EV_NONE; }
+      continue;
+    }
     if (ctor == 0x9ec20908) {                                   // new_session_created
       if (l >= 28) { cpy(M_SALT, off + 20, 8); st64le(M_FIRST, ld64le(off + 4)); }
       return EV_SESSION;

@@ -18,6 +18,7 @@ import tg_mtproto::mt_send(4);
 import tg_mtproto::mt_poll(4);
 import tg_mtproto::mt_cur(4);
 import tg_mtproto::mt_flush_acks(4);
+import tg_mtproto::mt_nack(4);
 import tg_mtproto::mt_new_session(0);
 import tg_tl::tl_cfg(4);
 import tg_tl::tl_decode(4);
@@ -67,6 +68,7 @@ data DCIPS str "149.154.175.53  149.154.167.50  149.154.175.100 149.154.167.91  
 data S_DUP str "AUTH_KEY_DUPLICATED";
 data S_FLOOD str "FLOOD_WAIT_";
 func cd2mem(dst, o, n) { let i = 0; while (i < n) { mem[dst + i] = cd[o + i]; i += 1; } return 0; }
+func now_ms() { return sys_clock(1) / 1000000; }
 func st64le_aux(o, v) { let i = 0; while (i < 8) { aux[o + i] = (v >> (i * 8)) & 255; i += 1; } return 0; }
 func ld64le_aux(o) { let v = 0; let i = 7; while (i >= 0) { v = (v << 8) | aux[o + i]; i -= 1; } return v; }
 
@@ -175,15 +177,16 @@ export func cl_connect(dc, host_span, port, z) {
   if (ld64le(b) == 1) {
     r = tp_connect(hs, port, 10000, 0); if (r < 0) { return r; }
     r = mt_install(b + 8, b + 8 + 264, 0, 0); if (r < 0) { return r; }
+    st64le(CL_DC, dc); st64le(CL_INITED, 0);
   } else {
     r = auth_exchange(hs, port, 0, 0); if (r < 0) { return r; }
     r = auth_out(AKTMP, 0, 0, 0); if (r < 0) { return r; }
     cpy(b + 8, AKTMP, 272); st64le(b, 1);
     f_cleanse(@mem(AKTMP, 288), 288);
     r = mt_adopt(0, 0, 0, 0); if (r < 0) { return r; }
+    st64le(CL_DC, dc); st64le(CL_INITED, 0);
     if (ld64le(CL_SAVE) == 1) { r = cl_save(0, 0, 0, 0); if (r < 0) { return r; } }
   }
-  st64le(CL_DC, dc); st64le(CL_INITED, 0);
   return 0;
 }
 // ---- session file ----
@@ -400,11 +403,18 @@ export func cl_call(body_off, body_len, timeout_ms, z) {
     send_off = ld64le(CL_WRAP); send_len = wl;
   }
   let mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; }
+  let eff_tmo = timeout_ms > 0 ? timeout_ms : 15000;
+  let deadline = now_ms() + eff_tmo;
   let tries = 0;
-  while (tries < 24) {
-    let k = mt_poll(timeout_ms, 0, 0, 0);
+  let ev_guard = 0;
+  while (tries < 24 && ev_guard < 512) {
+    let rem = deadline - now_ms();
+    if (rem <= 0) { return TG_ERR_TIMEOUT; }
+    let k = mt_poll(rem, 0, 0, 0);
     if (k < 0) { return k; }
     if (k == 0) { return TG_ERR_TIMEOUT; }
+    ev_guard += 1;
+    if (mt_nack(0, 0, 0, 0) >= 16) { mt_flush_acks(0, 0, 0, 0); }
     mt_cur(CL_CUR, 0, 0, 0);
     let roff = ld64le(CL_CUR + 16); let rlen = ld64le(CL_CUR + 24);
     if (k == 1 || k == 6) {
@@ -415,7 +425,7 @@ export func cl_call(body_off, body_len, timeout_ms, z) {
         if (code == 406 && has_dup()) { st64le(CL_FATAL, ERR_DUP); return ERR_DUP; }
         if (code == 420 && has_flood()) {
           let secs = ld64le(CL_RPCARG);
-          if (secs <= ld64le(CL_FLOODMAX)) { sleep_s(secs + 1); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } tries += 1; continue; }
+          if (secs <= ld64le(CL_FLOODMAX)) { sleep_s(secs + 1); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } deadline = now_ms() + eff_tmo; tries += 1; continue; }
         }
         return TG_ERR_RPC;
       }
@@ -428,13 +438,13 @@ export func cl_call(body_off, body_len, timeout_ms, z) {
       st64le(CL_RESOFF, roff); st64le(CL_RESLEN, rlen);
       return rlen;
     }
-    if (k == 4) { st64le(CL_NSALT, ld64le(CL_NSALT) + 1); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } tries += 1; continue; }
+    if (k == 4) { st64le(CL_NSALT, ld64le(CL_NSALT) + 1); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } deadline = now_ms() + eff_tmo; tries += 1; continue; }
     if (k == 5) {
       let code = ld64le(CL_CUR + 48);
       st64le(CL_BADCODE, code);
       if (ld64le(CL_CUR + 40) != mid) { continue; }
-      if (code == 16 || code == 17 || code == 48) { st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } tries += 1; continue; }
-      if (code == 32 || code == 33 || code == 34 || code == 35) { mt_new_session(); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } tries += 1; continue; }
+      if (code == 16 || code == 17 || code == 48) { st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } deadline = now_ms() + eff_tmo; tries += 1; continue; }
+      if (code == 32 || code == 33 || code == 34 || code == 35) { mt_new_session(); st64le(CL_NRESEND, ld64le(CL_NRESEND) + 1); mid = mt_send(send_off, send_len, 1, 0); if (mid < 0) { return mid; } deadline = now_ms() + eff_tmo; tries += 1; continue; }
       return TG_ERR_PROTO;
     }
     if (k == 2) { st64le(CL_NUPD, ld64le(CL_NUPD) + 1); st64le(CL_ULAST, roff); st64le(CL_ULAST_LEN, rlen); if (is_login_upd(roff, rlen) == 1) { st64le(CL_LTPEND, 1); } else { uq_push(roff, rlen); } continue; }

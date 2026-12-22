@@ -18,6 +18,7 @@ import tg_client::cl_home(4);
 import tg_client::cl_dc(4);
 import tg_client::cl_connect(4);
 import tg_client::cl_close(4);
+import tg_client::cl_key_drop(4);
 import tg_tl::tl_decode(4);
 import tg_tl::tl_count(4);
 import tg_tl::tp_kind(4);
@@ -1316,12 +1317,18 @@ export func ap_mute(dialog, mute_until, z, z1) {
 }
 
 // ======================= media download / upload =======================
-// switch the connection to `dc` (authorizing it with auth.exportAuthorization/importAuthorization from the home DC when needed)
-func ensure_dc(dc) {
+// Return to the home DC explicitly (e.g. after finishing or aborting a cross-DC file download).
+export func ap_go_home(z, z1, z2, z3) { return go_home(); }
+// switch the connection to `dc` (authorizing it with auth.exportAuthorization/importAuthorization from the home DC when needed).
+// force != 0 clears the cached AP_DCAUTH bit and re-exports/re-imports authorization even if already connected to `dc`.
+func ensure_dc_ex(dc, force) {
   if (dc < 1 || dc > 5) { return TG_ERR_ARG; }
-  if (cl_dc(0, 0, 0, 0) == dc) { return 0; }
-  let home = home_dc(); let r = 0;
-  if (dc == home || ((ld64le(AP_DCAUTH) >> dc) & 1) != 0) { return switch_dc(dc); }
+  let home = home_dc();
+  if (force == 0 && cl_dc(0, 0, 0, 0) == dc) { return 0; }
+  let r = 0;
+  if (dc == home) { return cl_dc(0, 0, 0, 0) == home ? 0 : switch_dc(home); }
+  if (force == 0 && ((ld64le(AP_DCAUTH) >> dc) & 1) != 0) { return switch_dc(dc); }
+  if (force != 0) { st64le(AP_DCAUTH, ld64le(AP_DCAUTH) & ~(1 << dc)); }
   if (cl_dc(0, 0, 0, 0) != home) { r = switch_dc(home); if (r < 0) { return r; } }
   let b = rq_begin();
   w_u32(M_auth_exportAuthorization); w_u32(dc);
@@ -1340,17 +1347,25 @@ func ensure_dc(dc) {
   st64le(AP_DCAUTH, ld64le(AP_DCAUTH) | (1 << dc));
   return 0;
 }
+func ensure_dc(dc) { return ensure_dc_ex(dc, 0); }
 // download one chunk of a photo/document. loc = locator blob (see loc_make). Output at ap_ob(): [n][0] + n data bytes (n == 0: end of file).
-// FILE_MIGRATE_X is followed automatically; FILE_REFERENCE_EXPIRED comes back as an RPC error (re-fetch the message to refresh the locator).
+// FILE_MIGRATE_X is followed automatically; 401 AUTH_KEY_UNREGISTERED (or stale-key -404) on a foreign DC clears AP_DCAUTH and retries once;
+// FILE_REFERENCE_EXPIRED comes back as an RPC error (re-fetch the message to refresh the locator).
 export func ap_file_chunk(loc_off, loc_len, offset, limit) {
   if (loc_len < 24 || loc_len > 280) { return TG_ERR_ARG; }
   if (limit < 1 || limit > 524288 || offset < 0) { return TG_ERR_ARG; }
   let kind = mem[loc_off]; let dc = mem[loc_off + 1];
   if (kind != 1 && kind != 2) { return TG_ERR_ARG; }
-  if (mem[loc_off + 7] > 250 || mem[loc_off + 2] > 4) { return TG_ERR_ARG; }
-  let tries = 0; let r = 0;
-  while (tries < 3) {
-    r = ensure_dc(dc); if (r < 0) { return r; }
+  if (mem[loc_off + 7] > 250 || mem[loc_off + 2] > 4 || 24 + mem[loc_off + 7] > loc_len) { return TG_ERR_ARG; }
+  let tries = 0; let auth_retry = 0; let force_auth = 0; let r = 0;
+  while (tries < 4) {
+    r = ensure_dc_ex(dc, force_auth); force_auth = 0;
+    if (r == TG_ERR_SERVER && dc != home_dc() && auth_retry == 0) {
+      cl_key_drop(dc, 0, 0, 0);
+      st64le(AP_DCAUTH, ld64le(AP_DCAUTH) & ~(1 << dc));
+      auth_retry = 1; force_auth = 1; tries += 1; continue;
+    }
+    if (r < 0) { return r; }
     let b = rq_begin();
     w_u32(M_upload_getFile); w_u32(1);
     w_u32(kind == 1 ? C_inputPhotoFileLocation : C_inputDocumentFileLocation);
@@ -1360,6 +1375,15 @@ export func ap_file_chunk(loc_off, loc_len, offset, limit) {
     if (r == TG_ERR_RPC && ld64le(CL_RPCCODE) == 303) {
       let nd = ld64le(CL_RPCARG); if (nd < 1 || nd > 5) { return r; }
       dc = nd; tries += 1; continue;
+    }
+    if (r == TG_ERR_RPC && ld64le(CL_RPCCODE) == 401 && dc != home_dc() && auth_retry == 0) {
+      st64le(AP_DCAUTH, ld64le(AP_DCAUTH) & ~(1 << dc));
+      auth_retry = 1; force_auth = 1; tries += 1; continue;
+    }
+    if (r == TG_ERR_SERVER && dc != home_dc() && auth_retry == 0) {
+      cl_key_drop(dc, 0, 0, 0);
+      st64le(AP_DCAUTH, ld64le(AP_DCAUTH) & ~(1 << dc));
+      auth_retry = 1; force_auth = 1; tries += 1; continue;
     }
     if (r < 0) { return r; }
     if (tid(0) != C_upload_file) { return TG_ERR_UNSUPPORTED; }

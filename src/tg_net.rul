@@ -1759,7 +1759,9 @@ local %timeout_ms_2 = 2
 local %z_3 = 3
 local %r_4_0 = 4
 local %len_5_1 = 5
-local %code_6_2 = 6
+local %t_6_2 = 6
+local %body_tmo_7_3 = 7
+local %code_8_4 = 8
 $f52_1 = Call 49(8288, 4, %timeout_ms_2, 0)
 %r_4_0 = $f52_1
 $f52_2 = CmpLt %r_4_0 0
@@ -1785,27 +1787,34 @@ If $f52_13
 $f52_14 = Call 40()
 Return -7
 End
-$f52_15 = Call 49(%off_0, %len_5_1, 15000, 0)
-%r_4_0 = $f52_15
-$f52_16 = CmpLt %r_4_0 0
-If $f52_16
-$f52_17 = CmpEq %r_4_0 -11
+$f52_15 = CmpGt %timeout_ms_2 30000
+If $f52_15
+%t_6_2 = %timeout_ms_2
+Else
+%t_6_2 = 30000
+End
+%body_tmo_7_3 = %t_6_2
+$f52_16 = Call 49(%off_0, %len_5_1, %body_tmo_7_3, 0)
+%r_4_0 = $f52_16
+$f52_17 = CmpLt %r_4_0 0
 If $f52_17
+$f52_18 = CmpEq %r_4_0 -11
+If $f52_18
 %r_4_0 = -19
 End
-$f52_18 = Call 40()
+$f52_19 = Call 40()
 Return %r_4_0
 End
-$f52_19 = CmpEq %len_5_1 4
-If $f52_19
-$f52_20 = Call 5(%off_0)
-%code_6_2 = $f52_20
-$f52_22 = CmpLt %code_6_2 2147483648
-$f52_21 = MaskNot $f52_22
-If $f52_21
-%code_6_2 = Sub %code_6_2 4294967296
+$f52_20 = CmpEq %len_5_1 4
+If $f52_20
+$f52_21 = Call 5(%off_0)
+%code_8_4 = $f52_21
+$f52_23 = CmpLt %code_8_4 2147483648
+$f52_22 = MaskNot $f52_23
+If $f52_22
+%code_8_4 = Sub %code_8_4 4294967296
 End
-$f52_23 = Call 11(8272, %code_6_2)
+$f52_24 = Call 11(8272, %code_8_4)
 Return -14
 End
 Return %len_5_1
